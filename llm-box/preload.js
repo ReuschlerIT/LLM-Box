@@ -24,6 +24,8 @@ ipcRenderer.on('sys:event', (_e, msg) => {
   const cb = execCbs.get(msg.id);
   if (cb) cb(msg);
 });
+const sbxCbs = new Set();   // V91: Ereignisse der Sandbox (Konsole, Liste)
+ipcRenderer.on('sbx:event', (_e, msg) => { for (const cb of sbxCbs) { try { cb(msg); } catch {} } });
 const withLive = (ch) => (o, cb) => {
   if (cb && o && o.id) execCbs.set(o.id, cb);
   return inv(ch, o).finally(() => { if (o && o.id) execCbs.delete(o.id); });
@@ -105,6 +107,15 @@ contextBridge.exposeInMainWorld('api', {
   openPath: (p) => inv('shell:openPath', p),
   showItem: (p) => inv('shell:showItem', p),
   power: { keepAwake: (on) => inv('power:keepAwake', !!on) },
+  skills: { scripts: () => inv('skills:scripts') },   // V90: Skript-Ordner der Skills
+  sandbox: {   // V91: Sandbox (Container) für die KI
+    detect: (force) => inv('sbx:detect', { force }), config: (c) => inv('sbx:config', c), list: () => inv('sbx:list'),
+    create: (o) => inv('sbx:create', o), power: (o) => inv('sbx:power', o), update: (o) => inv('sbx:update', o),
+    remove: (o) => inv('sbx:remove', o), removeAll: () => inv('sbx:removeAll'), exec: withLive('sbx:exec'),
+    put: (o) => inv('sbx:put', o), get: (o) => inv('sbx:get', o), copy: (o) => inv('sbx:copy', o),
+    pin: (o) => inv('sbx:pin', o), lock: (o) => inv('sbx:lock', o), stop: (o) => inv('sbx:stop', o), log: (name) => inv('sbx:log', { name }),
+    onEvent: (cb) => { sbxCbs.add(cb); return () => sbxCbs.delete(cb); },
+  },
   appInfo: () => inv('app:info'),
   transfer: { info: () => inv('transfer:info'), pack: (json) => inv('transfer:pack', json), wsFiles: (o) => inv('transfer:wsFiles', o), serveStart: (o) => inv('transfer:serveStart', o), serveStop: () => inv('transfer:serveStop') },
   sync: { get: () => inv('sync:get'), setDir: (d) => inv('sync:setDir', d), migrate: () => inv('sync:migrate'), setEvery: (ms) => inv('sync:setEvery', ms) },
@@ -127,4 +138,6 @@ contextBridge.exposeInMainWorld('api', {
   gpuSet: (on) => inv('app:gpuSet', on),
   setWindowTheme: (o) => inv('win:theme', o),
   setWindowMaterial: (m) => inv('win:material', m),
+  winControl: (action) => inv('win:control', action),
+  onWindowMaximized: (cb) => ipcRenderer.on('win:maximized', (_e, m) => cb(!!m)),
 });

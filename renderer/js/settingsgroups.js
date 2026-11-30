@@ -54,6 +54,7 @@ function tabAbilities() {
   return el('div', { class: 'set-tab' },
     setSec('ab-skills', 'Skills', 'Wiederverwendbare Arbeitsanleitungen, die das Modell bei Bedarf lädt', () => skillsSection(), true),
     setSec('ab-mcp', 'MCP-Server', 'Externe Werkzeuge anbinden, mehrere Server gleichzeitig', () => mcpSection()),
+    setSec('ab-sandbox', 'Sandbox', 'Testumgebung (Container) für die KI, mit Konsole zum Mitlesen und Eingreifen', () => sandboxSection()),
     setSec('ab-prompts', 'Assistenten & Prompt-Bibliothek', 'Eigene Rollen und Vorlagen', () => (typeof tabPrompts === 'function' ? tabPrompts() : null)),
     setSec('ab-know', 'Gedächtnis & Wissen', 'Merksätze und eigene Dokumente', () => (typeof tabKnowledge === 'function' ? tabKnowledge() : null)),
     setSec('ab-web', 'Websuche & Sprache', 'Internetsuche, Vorlesen', () => (typeof tabWebSearch === 'function' ? tabWebSearch() : null))

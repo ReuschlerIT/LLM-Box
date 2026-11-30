@@ -8,6 +8,8 @@ const http = require('http');
 const https = require('https');
 const DOCS = require('./docs');
 const { McpManager } = require('./mcp');   // MCP-Client (V86)
+const SKILLS = require('./skillscripts');   // Skript-Ordner der Skills (V90)
+const { Sandboxes } = require('./sandbox');   // Sandbox (Container) für die KI (V91)
 
 let win = null;
 const aborts = new Map();
@@ -1748,6 +1750,51 @@ ipcMain.handle('app:gpuSet', (_e, on) => {
     return false;
   }
 });
+/* Skript-Ordner der Skills (V90): kopiert skill-scripts/ aus dem Programm in den Datenordner und nennt dessen Pfad. */
+ipcMain.handle('skills:scripts', async () => {
+  try { return await SKILLS.ensureScripts(path.join(__dirname, 'skill-scripts'), path.join(dataDir(), 'skill-scripts'), app.getVersion()); }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+/* Sandbox für die KI (V91): Container über Docker oder Podman, siehe sandbox.js. Die Host-Seite (Dateien im Workspace) prüft inWorkspace(). */
+let SBX = null;
+const sbxStateFile = () => path.join(dataDir(), 'sandbox-state.json');
+function sbx() {
+  if (!SBX) {
+    SBX = new Sandboxes({
+      getEnv: execEnv,
+      emit: (m) => { try { if (win && !win.isDestroyed()) win.webContents.send('sbx:event', m); } catch {} },
+      store: {
+        load: () => { try { return JSON.parse(fs.readFileSync(sbxStateFile(), 'utf8')); } catch { return {}; } },
+        save: (o) => { try { fs.writeFileSync(sbxStateFile(), JSON.stringify(o)); } catch {} },
+      },
+      registerKill: (id, fn) => procs.set(id, fn),     // der Stopp-Knopf der Werkzeugkarte (sys:abort) trifft auch Sandbox-Befehle
+      unregisterKill: (id) => procs.delete(id),
+    });
+  }
+  return SBX;
+}
+const sbxHandle = (name, fn) => ipcMain.handle(name, async (e, o) => { try { return await fn(o || {}, e); } catch (err) { return { ok: false, error: 'Fehler: ' + err.message }; } });
+sbxHandle('sbx:detect', async (o) => { const d = await sbx().detect(!!o.force); if (d.ok) await sbx().list(); return d; });
+sbxHandle('sbx:config', (o) => sbx().setConfig(o));
+sbxHandle('sbx:list', () => sbx().list());
+sbxHandle('sbx:create', (o) => sbx().create(o));
+sbxHandle('sbx:power', (o) => sbx().power(o.name, o.action));
+sbxHandle('sbx:update', (o) => sbx().update(o.name, o));
+sbxHandle('sbx:remove', (o) => sbx().remove(o.name, { source: o.source === 'ai' ? 'ai' : 'user' }));
+sbxHandle('sbx:removeAll', () => sbx().removeAll({ source: 'user' }));
+sbxHandle('sbx:exec', (o, e) => sbx().exec({ ...o, onData: liveSender(e, o.id) }));
+sbxHandle('sbx:put', (o) => sbx().put(o));
+sbxHandle('sbx:get', (o) => sbx().get(o));
+sbxHandle('sbx:copy', (o) => {
+  if (!String(o.rel || '').trim()) return { ok: false, error: 'Pfad im Workspace angeben (nicht der ganze Workspace).' };
+  let host; try { host = inWorkspace(o.root, o.rel); } catch (er) { return { ok: false, error: er.message }; }
+  return sbx().copy({ name: o.name, container: o.container, dir: o.dir === 'in' ? 'in' : 'out', host, source: o.source });
+});
+sbxHandle('sbx:pin', (o) => sbx().pin(o.name, !!o.on));
+sbxHandle('sbx:lock', (o) => sbx().lock(o.name, !!o.on));
+sbxHandle('sbx:stop', (o) => sbx().stopRunning(o.name));
+sbxHandle('sbx:log', (o) => ({ ok: true, log: sbx().getLog(String(o.name || '')) }));
+app.on('before-quit', () => { try { if (SBX) { SBX.cleanupSync(); SBX.dispose(); } } catch {} });   // nicht behaltene Sandboxes beim Beenden löschen (wenn eingestellt)
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), dataDir: dataDir(), electron: process.versions.electron, platform: process.platform }));
 let winMaterial = 'none';
 let lastBgColor = '#f3f5fb';
@@ -1756,11 +1803,20 @@ ipcMain.handle('win:theme', (_e, { color, symbolColor, dark }) => {
   if (win && process.platform === 'win32') {
     lastBgColor = color;
     try {
-      win.setTitleBarOverlay({ color, symbolColor, height: 38 });
       if (winMaterial === 'none') win.setBackgroundColor(color);
     } catch {}
   }
   return true;
+});
+ipcMain.handle('win:control', (_e, action) => {
+  if (!win || win.isDestroyed()) return false;
+  switch (action) {
+    case 'minimize': win.minimize(); return true;
+    case 'toggle-maximize': if (win.isMaximized()) win.unmaximize(); else win.maximize(); return true;
+    case 'close': win.close(); return true;
+    case 'state': return win.isMaximized();
+    default: return false;
+  }
 });
 // Windows 11 22H2+: Acrylic/Mica als Fensterhintergrund, damit transparente Farben den Desktop durchscheinen lassen
 ipcMain.handle('win:material', (_e, m) => {
@@ -1805,9 +1861,10 @@ async function createWindow() {
     backgroundColor: '#ffffff',
     title: 'LLM Box – Reuschler-IT',
     icon: path.join(__dirname, 'build', 'icon.png'),
-    // Windows: eigene Titelleiste mit Fenster-Knoepfen im Overlay. Linux: normale Titelleiste des Desktops (GNOME, KDE, Xfce …),
+    // Linux: normale Titelleiste des Desktops (GNOME, KDE, Xfce …),
     // sonst fehlen unter manchen Fenstermanagern die Knoepfe zum Schliessen und Verschieben.
-    ...(process.platform === 'linux' ? {} : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#f3f5fb', symbolColor: '#4a5478', height: 38 } }),
+    // Windows: rahmenlos, Minimieren/Maximieren/Schliessen sind eigene Knoepfe in der Titelleiste der Oberflaeche (kein ueberlagertes System-Overlay).
+    ...(process.platform === 'linux' ? {} : { titleBarStyle: 'hidden' }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -1861,6 +1918,9 @@ async function createWindow() {
   });
   // Zurück ins Fenster -> Chats sofort abgleichen (statt bis zum naechsten Tick zu warten).
   win.on('focus', () => { syncNow(); });
+  const sendMax = (m) => { try { if (win && !win.isDestroyed()) win.webContents.send('win:maximized', m); } catch {} };
+  win.on('maximize', () => sendMax(true));
+  win.on('unmaximize', () => sendMax(false));
   win.on('close', () => {
     try {
       const bb = win.getNormalBounds();

@@ -1,7 +1,7 @@
 {
   "name": "llm-box",
   "productName": "LLM Box",
-  "version": "1.0.86",
+  "version": "1.0.91",
   "description": "Lokale Chat-Oberfläche für Ollama, LM Studio, llama.cpp und OpenAI-kompatible APIs",
   "main": "main.js",
   "author": {
@@ -33,6 +33,9 @@
       "preload.js",
       "docs.js",
       "mcp.js",
+      "skillscripts.js",
+      "sandbox.js",
+      "skill-scripts/**/*",
       "renderer/**/*",
       "build/icon.png",
       "package.json",

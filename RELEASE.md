@@ -1,22 +1,22 @@
-# LLM Box 1.0.86 (Windows, Linux und Android)
+# LLM Box 1.0.91 (Windows, Linux und Android)
 
-**Stand dieser Datei:** Windows- und Android-Fassung sind auf **1.0.86** gebaut und als Dateien am
-GitHub-Release [1.0.86](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.86) eingestellt
+**Stand dieser Datei:** Windows- und Android-Fassung sind auf **1.0.91** gebaut und als Dateien am
+GitHub-Release [1.0.91](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.91) eingestellt
 (Setup, portable EXE, APK). Im Repository liegen sie nicht mehr – die Windows-Programme sind rund
-84 MB. Die Android-Fassung trägt **1.0.86-android**
-(versionCode 86). Beide Fassungen entstehen aus **derselben
+84 MB. Die Android-Fassung trägt **1.0.91-android**
+(versionCode 91). Beide Fassungen entstehen aus **derselben
 Quelle** (`llm-box/`), die Android-Oberfläche wird beim Bauen aus den Dateien von `llm-box/renderer/`
-erzeugt. Vorgängerversion auf GitHub: [1.0.83](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.83),
+erzeugt. Vorgängerversion auf GitHub: [1.0.86](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.86),
+[1.0.83](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.83),
 [1.0.82](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.82),
 [1.0.70](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.70),
 [1.0.65](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.65),
 [v1.0.50](https://github.com/ReuschlerIT/LLM-Box/releases/tag/v1.0.50)
 
-Die aktuelle Fassung bringt **MCP-Server** (externe Werkzeuge, mehrere gleichzeitig), die
-**neu geordneten Einstellungen** (8 Reiter mit Abschnitten und Suche), **Projekte je Chat**,
-**Genauigkeits- und Geschwindigkeitsverbesserungen**, **Skills** mit schrittweiser Offenlegung und
-die Behandlung **langer eingefügter Texte**. Vorgängerversion 1.0.83 brachte das **Modellprofil
-IQ3/Q3** nach der Qwen-Empfehlung.
+Die aktuelle Fassung bringt die **Sandbox** (Container für Tests und Installationen mit Konsole zum
+Mitlesen und Eingreifen), den **Inkognito-Chat**, die **Skill-Bibliothek** mit Suche statt Liste im
+Prompt, die **Prompt-Aufschlüsselung** und Verbesserungen an der Darstellung. Vorgängerversion 1.0.86
+brachte **MCP-Server** und **Projekte je Chat**.
 
 ## Programme
 
@@ -25,9 +25,9 @@ Android-Programm der aktuellen Fassung und die zuletzt gebauten Windows-Programm
 
 | Datei | Für | Größe |
 |---|---|---|
-| `LLM.Box.Setup.1.0.86.exe` | Windows 10/11, Installer | 84,1 MB |
-| `LLM.Box.1.0.86.portable.exe` | Windows 10/11, ohne Installation | 83,9 MB |
-| `LLM-Box-1.0.86-android.apk` | Android 8.0 oder neuer, Fassung 1.0.86-android | 11,0 MB |
+| `LLM.Box.Setup.1.0.91.exe` | Windows 10/11, Installer | 84,3 MB |
+| `LLM.Box.1.0.91.portable.exe` | Windows 10/11, ohne Installation | 84,0 MB |
+| `LLM-Box-1.0.91-android.apk` | Android 8.0 oder neuer, Fassung 1.0.91-android | 11,4 MB |
 
 Beide Fassungen haben dieselbe Oberfläche und dasselbe Chat-Format. Bestehende Einstellungen,
 Verbindungen und Chats bleiben beim Update erhalten.
@@ -266,7 +266,7 @@ Windows-Änderungen dieses Zeitraums stecken in 1.0.63.
   Patch-Suchtexte gegen die Quelle, ohne zu bauen) und `tools-android\bruecken-check.js`
   (verweist die Android-Brücke noch auf existierende Interna der Desktop-Seite).
 
-### Version 1.0.71 bis 1.0.86 (gemeinsamer Abschnitt)
+### Version 1.0.71 bis 1.0.91 (gemeinsamer Abschnitt)
 - **1.0.71:** Modellauswahl zeigt jetzt alle installierten Strata-Modelle (Abfrage `/api/native`,
   entladen und nachladen auf Wunsch); Klick auf eine Datei im Workspace-Panel ist einstellbar
   (öffnen, anhängen, nachfragen, im Ordner zeigen).
@@ -342,6 +342,27 @@ Windows-Änderungen dieses Zeitraums stecken in 1.0.63.
   SMB-Verbindung den Pfad nicht mehr an – die 1.0.84-Projekttexte enthielten „Workspace-Ordner" im
   Hinweistext, der Adapter (`wsRow()`) traf die falsche Zeile; jetzt Label-basiert wie in
   `injectSmbRow()`. `tools-android\check-api.js` kennt alle neuen Kanäle.
+- **1.0.89:** **Inkognito-Chat** (Geister-Symbol) – Chat wird nirgends gespeichert, ohne Systemprompt,
+  Werkzeuge, Gedächtnis, Skills, MCP und Projekt; nur das Chatfenster ist sichtbar. **Farben als
+  HEX/RGB/HSL eintragbar**, Design „LLM-Box" statt „Wald", **eigene Fensterknöpfe** in der Titelleiste
+  (Windows), „Gedankengang und Werkzeuge ohne Rahmen". Neue Dateien `incognito.js`, `i18n-lex-v89.js`.
+- **1.0.90:** **Skill-Bibliothek** mit 28 mitgelieferten Skills (Strata, Dateien/Office, Entwicklung,
+  KI-Entwicklung) in drei Sprachen (`skills-lib.js`, Generator `docs/skills/build-skills-lib.py`).
+  Modus **„Suche"** (Standard): nur ein Absatz im Prompt, Werkzeuge `skill_search`/`use_skill`,
+  konstanter Skill-Anteil (≈360 Token) statt wachsender Liste. Skills auswählen/löschen. **Skripte der
+  Skills im Programm** (`skill-scripts/`, `skillscripts.js`). **Prompt-Aufschlüsselung** per Klick auf
+  den Kontext-Zähler (`promptsize.js`).
+- **1.0.91:** **Sandbox** – die KI legt selbstständig einen Container an (Docker/Podman), führt Befehle
+  aus und tauscht Dateien mit dem Workspace; Konsole zum Mitlesen und Eingreifen (Stopp, Übernehmen,
+  Behalten, Löschen). Sichere Grenzen (nur eigene Container `llmbox-sbx-`, keine Privilegien, Ports nur
+  `127.0.0.1`, `--memory`/`--cpus`/`--pids-limit`). Nur wenn Docker/Podman läuft. Chat-Import korrigiert
+  (Werkzeug-Nachrichten gezählt, eigene Chat-Dateien vollständig). Neue Dateien `sandbox.js`
+  (Hauptprozess), `renderer/js/sandbox.js`, `i18n-lex-v91.js`.
+- **Android-Bau 1.0.91:** neue Desktop-only-Kanäle gekapselt: `winControl`/`onWindowMaximized`
+  (eigene Fensterknöpfe, nur `plat-win`, app.js prüft `!api.winControl`), `sandbox` (sandbox.js kapselt
+  über `sbxApi()`), `skills`/`skills.scripts` (skills.js prüft `api.skills && api.skills.scripts`).
+  Unter Android und im Hub gibt es keine Sandbox; die Oberfläche läuft unverändert. Neue Module
+  `incognito.js`, `skills-lib.js`, `promptsize.js`, `sandbox.js`, `i18n-lex-v89/90/91.js` eingebunden.
 
 ---
 
@@ -355,26 +376,26 @@ einer WebView-Attrappe, kompletter Chat inklusive KI-Werkzeugen, PDF-Auslese, Ch
 (`live.*`, `power.keepAwake`, `searx.*`, `showItem`) als **bewusst Desktop-only** – auf Android sind
 sie defensiv gekapselt, die Live-**Empfänger**-Funktion läuft dort über `api.stream`.
 
-**Android-Fassung 1.0.86-android (versionCode 86):** gebaut aus einer bereinigten Kopie, APK 11.552.419 B.
+**Android-Fassung 1.0.91-android (versionCode 91):** gebaut aus einer bereinigten Kopie, APK 12.007.973 B.
 Alle 16 Android-Anpassungen griffen weiterhin (`tools-android\patch-check.js`: 0 Suchtexte würden
 abbrechen). Alle 11 Prüfläufe mit 0 Fehlern; `tools-android\check-api.js` meldet keine fehlenden
-Kanäle mehr – die neuen Desktop-only-Kanäle von 1.0.84/1.0.86 (`ws.mkdir`, `mcp.*`) sind gekapselt.
-Behoben wurde eine echte Android-Regression der 1.0.84-Umstrukturierung: die Workspace-Zeile der
-Einstellungen zeigte nach einer SMB-Verbindung den Pfad nicht mehr an (der Adapter `wsRow()` traf
-wegen der neuen Projekttexte die falsche Zeile; jetzt Label-basiert). **Am Gerät wurde diese Fassung
-nicht geprüft.** Der Server-Entdecker, der PDF-Export, Projekte und MCP-Server sind auf Android
-ausdrücklich als Desktop-only gekapselt.
+Kanäle mehr – die neuen Desktop-only-Kanäle von 1.0.89/1.0.91 (`winControl`, `onWindowMaximized`,
+`sandbox`, `skills`, `skills.scripts`) sind gekapselt: app.js prüft `!api.winControl` und `plat-win`,
+sandbox.js nutzt `sbxApi()`, skills.js prüft `api.skills && api.skills.scripts`. Unter Android gibt es
+keine Sandbox. **Am Gerät wurde diese Fassung nicht geprüft.** Server-Entdecker, PDF-Export, Projekte,
+MCP-Server und Sandbox sind auf Android ausdrücklich als Desktop-only gekapselt.
 
-**Windows-Fassung 1.0.86:** gebaut mit `npm run dist` (electron-builder, NSIS-Setup und portable EXE)
-aus derselben bereinigten Quelle wie die APK – Setup 84.113.002 B, portable 83.870.745 B. Beide
+**Windows-Fassung 1.0.91:** gebaut mit `npm run dist` (electron-builder, NSIS-Setup und portable EXE)
+aus derselben bereinigten Quelle wie die APK – Setup 84.255.179 B, portable 84.012.941 B. Beide
 Programmdateien und die APK wurden vor dem Einstellen am GitHub-Release mit
-`tools-android\scan-persoenlich.js` geprüft: im Setup und im portablen Programm je 4 Fundstellen,
-ausschließlich Zufallsbytefolgen im komprimierten Code. Das entpackte `app.asar` (450 Dateien)
-liefert 5 Fundstellen: eine Urheberangabe der mitgelieferten Bibliothek `fast-xml-parser` und vier
-Wortmeldungen („Administrator-Abfrage", „ohne Administratorrechte"). Keine internen IP-Adressen,
-Laufwerksbuchstaben, Freigabenamen, Rechner- oder Gerätenamen. Die Quelldateien im Repository nutzen
-durchgehend Beispielwerte aus dem Testnetz nach RFC 5737 (`192.0.2.x`) und den Beispielordner
-`D:\MeinProjekt`. **Installiert und gestartet wurden die Windows-Programme nicht.**
+`tools-android\scan-persoenlich.js` geprüft: im Setup und im portablen Programm je 4 Fundstellen
+(ausschließlich Zufallsbytefolgen im komprimierten Code), in der APK 7 Fundstellen. Das entpackte
+`app.asar` (472 Dateien) liefert 8 Fundstellen: eine Urheberangabe einer mitgelieferten Bibliothek und
+sieben Wortmeldungen („Administrator-Abfrage", „ohne Administratorrechte" – durch die neuen Strata-
+Skills häufiger geworden). Keine echten Benutzernamen, internen IP-Adressen, Laufwerksbuchstaben,
+Freigabenamen, Rechner- oder Gerätenamen. Die Quelldateien im Repository nutzen durchgehend
+Beispielwerte aus dem Testnetz nach RFC 5737 (`192.0.2.x`) und den Beispielordner `D:\MeinProjekt`.
+**Installiert und gestartet wurden die Windows-Programme nicht.**
 
 **Linux-Fassung:** nur kurz unter einem virtuellen Display gestartet (Oberfläche lädt, keine
 Renderer-Fehler). Der Bau der Pakete (AppImage, deb, tar.gz) und der Betrieb auf echten Desktops

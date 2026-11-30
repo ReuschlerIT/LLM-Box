@@ -80,7 +80,11 @@ const desktopOnly = [
   'discover', 'discover.scan', 'files.savePdf',
   // 1.0.84/1.0.86: ws.mkdir ist Desktop only (projects.js prueft jetzt selbst); mcp.js kapselt
   // alles ueber mcpAvailable() (api.mcp.sync), MCP-Server sind Desktop only.
-  'ws.mkdir', 'mcp', 'mcp.call', 'mcp.connect', 'mcp.list', 'mcp.probe', 'mcp.restart', 'mcp.sync'
+  'ws.mkdir', 'mcp', 'mcp.call', 'mcp.connect', 'mcp.list', 'mcp.probe', 'mcp.restart', 'mcp.sync',
+  // 1.0.89/1.0.91: winControl/onWindowMaximized sind die eigenen Fensterknoepfe (nur plat-win,
+  // app.js prueft !api.winControl); sandbox.js kapselt ueber sbxApi(); skills.scripts ueber
+  // api.skills && api.skills.scripts-Check. Alles Desktop only (Android/Hub ohne Sandbox).
+  'winControl', 'onWindowMaximized', 'sandbox', 'skills', 'skills.scripts'
 ];
 
 let missing = [];

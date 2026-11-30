@@ -4,6 +4,7 @@ const S = {
   settings: null,
   chatList: [],
   chat: null,
+  incog: null,   // Inkognito-Modus aktiv: { prev, draft } (incognito.js)
   models: [],
   modelsErr: null,
   attachments: [],
@@ -63,6 +64,7 @@ const currentModel = () => (S.chat && S.chat.model) || S.settings.model || '';
    Der Workspace-Ordner selbst bleibt global. */
 const useTools = (chat) => {
   const c = chat || S.chat;
+  if (c && c.incognito) return false;   // Inkognito: nie Dateizugriff
   const on = c && typeof c.tools === 'boolean' ? c.tools : S.settings.workspace.toolsEnabled;
   return !!(on && (typeof wsRoot === 'function' ? wsRoot(c) : S.settings.workspace.path));   // V84: Projektordner des Chats
 };
@@ -71,10 +73,12 @@ const askOn = () => S.settings.workspace.askUser !== false;
 const askAlone = (chat) => !useTools(chat) && askOn() && S.settings.workspace.askUserAlways === true;
 // Welche Werkzeuge dem Modell angeboten werden
 function toolsFor(chat) {
+  if (chat && chat.incognito) return null;   // Inkognito: gar keine Werkzeuge (auch keine Websuche, Skills, MCP)
   let t = toolsForBase(chat);
   if (chat && typeof autoOn === 'function' && autoOn(chat)) t = autoTools(t); // autonom: keine Rückfragen, dafür finish_task (auto.js)
   t = typeof owuiTools === 'function' ? owuiTools(t) : t; // Websuche-Werkzeuge ergänzen (owui.js)
-  t = typeof skillTools === 'function' ? skillTools(t, chat) : t; // use_skill (skills.js)
+  t = typeof skillTools === 'function' ? skillTools(t, chat) : t; // skill_search und use_skill (skills.js)
+  t = typeof sandboxTools === 'function' ? sandboxTools(t, chat) : t; // sandbox (sandbox.js, V91)
   return typeof mcpTools === 'function' ? mcpTools(t) : t; // MCP-Server (mcp.js)
 }
 function toolsForBase(chat) {
@@ -140,6 +144,8 @@ async function init() {
 
   applyProfileOnce(firstRun);
   if (typeof migrateV84 === 'function') migrateV84(firstRun);
+  if (typeof migrateV90 === 'function') migrateV90(firstRun);   // V90: Skill-Bibliothek anlegen, Suchmodus
+  if (typeof sbxInit === 'function') sbxInit();   // V91: Sandbox erkennen (Docker/Podman), Konsole
   if (typeof mcpSync === 'function') mcpSync();   // V86: MCP-Server verbinden (wartet nicht)   // V84: Standard-Skills, Dateizugriff fuer neue Chats aus
   buildChrome();
   api.appInfo().then((i) => {
@@ -269,6 +275,8 @@ function openThinkMenu() {
 
 function buildChrome() {
   $('#tb-logo').innerHTML = brandMark();
+  initWindowControls();
+  if (typeof incogInit === 'function') incogInit();
   $('#btn-new').innerHTML = icon('plus') + '<span>Neuer Chat</span><kbd>Strg+N</kbd>';
   $('#ico-search').innerHTML = icon('search', 15);
   $('#btn-settings').innerHTML = icon('sliders');
@@ -307,7 +315,7 @@ function applyAppearance() {
   root.dataset.theme = th;
 
   // Alte Überschreibungen entfernen, dann neu setzen
-  [...Object.values(COLOR_VARS), '--bg-hover', '--text-faint', '--font-ui', '--font-code', '--bg-img'].forEach((v) => rs.removeProperty(v));
+  [...Object.values(COLOR_VARS), '--bg-hover', '--text-faint', '--font-ui', '--font-code', '--bg-img', '--on-accent'].forEach((v) => rs.removeProperty(v));
   const tok = (n) => getComputedStyle(root).getPropertyValue(n).trim();
   const c = (a.custom && a.custom[th]) || {};
   // Transparenz pro Farbe (a.alpha[Modus][Schlüssel] = Deckkraft in %, fehlt = 100)
@@ -331,6 +339,11 @@ function applyAppearance() {
   }
 
   rs.setProperty('--accent', rgba(a.accent, a.accentAlpha == null ? 100 : Math.min(100, Math.max(0, +a.accentAlpha))));
+  // Schriftfarbe auf Akzentflaechen: dunkel bei hellem Akzent (z. B. #ededed), sonst weiss
+  {
+    const [r, g, b] = hexToRgb(a.accent).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    rs.setProperty('--on-accent', 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#121212' : '#ffffff');
+  }
   // Fenstermaterial (Windows 11): macht Transparenz zu echtem Durchscheinen des Desktops
   const mat = a.winMaterial || 'none';
   if (S._mat !== mat && api.setWindowMaterial) {
@@ -361,6 +374,7 @@ function applyAppearance() {
 
   $('#hl-theme').setAttribute('href', dark ? 'vendor/hl-dark.css' : 'vendor/hl-light.css');
   document.body.classList.toggle('nostats', !a.showStats);
+  document.body.classList.toggle('flat-steps', a.flatSteps !== false);
   const color = tok('--bg-side');
   const symbolColor = tok('--text-dim');
   const key = color + symbolColor + dark;
@@ -368,6 +382,18 @@ function applyAppearance() {
     S.themeKey = key;
     api.setWindowTheme({ color, symbolColor, dark });
   }
+}
+
+/* Eigene Fensterknoepfe (Windows): Teil der Titelleiste, keine ueberlagerten System-Knoepfe */
+function initWindowControls() {
+  const box = $('#tb-controls');
+  if (!box || !api.winControl || !document.documentElement.classList.contains('plat-win')) return;
+  const setMax = (m) => { box.classList.toggle('is-max', !!m); const b = $('#tb-max'); if (b) b.title = T(m ? 'Verkleinern' : 'Maximieren'); };
+  $('#tb-min').addEventListener('click', () => api.winControl('minimize'));
+  $('#tb-max').addEventListener('click', () => api.winControl('toggle-maximize'));
+  $('#tb-close').addEventListener('click', () => api.winControl('close'));
+  if (api.onWindowMaximized) api.onWindowMaximized(setMax);
+  api.winControl('state').then(setMax).catch(() => {});
 }
 
 // Rechtschreibprüfung an den Hauptprozess melden (Ein/Aus und Sprachen)
@@ -560,6 +586,7 @@ function renderChatList() {
 }
 
 function newChat() {
+  if (S.incog) return incogNewChat();   // Inkognito: neuer, ebenfalls nicht gespeicherter Chat
   const wasLive = typeof liveLeave === 'function' && liveLeave();
   if (S.chat && !S.chat.messages.length) {
     if (wasLive) renderAll();
@@ -575,6 +602,7 @@ function newChat() {
 }
 
 async function openChat(id) {
+  if (S.incog) await incogDiscard();   // anderen Chat öffnen beendet Inkognito (der Inkognito-Chat wird verworfen)
   if (typeof liveLeave === 'function') liveLeave(); // Live-Ansicht verlassen, falls aktiv
   if (S.chat && S.chat.id === id && runOf(S.chat)) return;
   // Läuft in diesem Chat gerade die KI, gilt das Objekt im Speicher (die Datei auf der Platte ist veraltet)
@@ -601,7 +629,7 @@ async function openChat(id) {
 
 async function saveChatNow(chat) {
   const c = chat || S.chat;
-  if (!c || c._live || !c.messages.length || DELETED.has(c)) return; // gelöschte Chats nicht wieder anlegen, Live-Ansicht (fremder Chat) nie speichern
+  if (!c || c._live || c.incognito || !c.messages.length || DELETED.has(c)) return; // gelöschte Chats nicht wieder anlegen, Live-Ansicht (fremder Chat) nie speichern
   c.updated = Date.now();
   // „arbeitet gerade“: Andere Rechner sehen, dass hier eine Antwort läuft, und schreiben nicht dazwischen
   const busy = runOf(c) ? { dev: S.sync.deviceId, name: S.sync.deviceName, ts: Date.now() } : null;
@@ -695,6 +723,7 @@ async function deleteChat(id) {
   const R = runById(id);
   if (R) { DELETED.add(R.chat); stopGeneration(R); }
   await api.chats.delete(id);
+  if (typeof sbxChatGone === 'function') sbxChatGone(id);   // V91: Sandboxes dieses Chats mitlöschen (außer behaltene)
   S.chatList = S.chatList.filter((c) => c.id !== id);
   S.unread.delete(id);
   if (S.chat && S.chat.id === id) {
@@ -860,7 +889,7 @@ function updateCtxMeter() {
   $('span', box).textContent = max ? `${approx}${fmt.tok(used)} / ${fmt.tok(max)}` : approx + fmt.tok(used);
   box.title = (lv
     ? `Kontextfenster live: ${approx}${fmt.num(used)} von ${max ? fmt.num(max) : '?'} Tokens (Prompt ${fmt.num(lv.prompt)}${lv.real ? ' laut Server' : ' geschätzt'} + Antwort bisher ≈ ${fmt.num(lv.comp)})`
-    : `Kontextfenster: ${fmt.num(used)} von ${max ? fmt.num(max) : '?'} Tokens belegt (letzte Anfrage inkl. Antwort)`) + (S.modelInfo && S.modelInfo.ctx ? `\nServer meldet: ${fmt.num(S.modelInfo.ctx)} (${S.modelInfo.ctxKey})` : '\nServer meldet keine Kontextgröße: Wert von Hand eintragen.');
+    : `Kontextfenster: ${fmt.num(used)} von ${max ? fmt.num(max) : '?'} Tokens belegt (letzte Anfrage inkl. Antwort)`) + (S.modelInfo && S.modelInfo.ctx ? `\nServer meldet: ${fmt.num(S.modelInfo.ctx)} (${S.modelInfo.ctxKey})` : '\nServer meldet keine Kontextgröße: Wert von Hand eintragen.') + '\nKlick: Prompt-Aufschlüsselung anzeigen';
 }
 
 /* ═════════════ Rendering: Nachrichten ═════════════ */
@@ -935,6 +964,7 @@ const brandMark = (cls = '') => `<img class="logo-dark ${cls}" src="assets/mark-
 const brandWord = (cls = '') => `<img class="logo-dark ${cls}" src="assets/wordmark-dark.png" alt="Reuschler-IT"><img class="logo-light ${cls}" src="assets/wordmark-light.png" alt="">`;
 
 function emptyState() {
+  if (S.chat && S.chat.incognito) return incogEmpty();
   const conn = activeConn();
   const wrap = el('div', { class: 'empty' },
     el('div', { html: brandMark('brand-mark') + brandWord('brand-word') }),
@@ -1343,7 +1373,7 @@ async function send() {
   }
   const ta = $('#input');
   const text = ta.value.trim();
-  if (typeof owuiSendHook === 'function' && owuiSendHook(text)) return; // „/merke …“
+  if (!isIncog() && typeof owuiSendHook === 'function' && owuiSendHook(text)) return; // „/merke …“
   if (!text && !S.attachments.length) return;
   const rb = remoteBusy(S.chat);
   if (rb) return toast(`In diesem Chat arbeitet gerade die KI auf „${rb.name || 'einem anderen Rechner'}“. Bitte warten, bis sie fertig ist.`, 5000);
@@ -1358,7 +1388,7 @@ async function send() {
   chat.connectionId = activeConn().id;
   chat.model = currentModel();
   chat.pendingContinue = false;
-  if (typeof autoOnUserSend === 'function') autoOnUserSend(chat);
+  if (!chat.incognito && typeof autoOnUserSend === 'function') autoOnUserSend(chat);
   S.attachments = [];
   ta.value = '';
   autosize();
@@ -1398,6 +1428,7 @@ function applyLanguage(lang) {
 }
 
 function buildSystem(chat, kctx) {
+  if (chat && chat.incognito) return '';   // Inkognito: kein Systemprompt, kein Assistent, kein Gedächtnis, keine Zusätze
   const lang = S.settings.uiLang || 'de';
   const persona = typeof owuiPersona === 'function' ? owuiPersona(chat) : null; // Assistent mit eigenem Systemprompt (owui.js)
   let s = persona && persona.system ? persona.system : S.settings.systemPrompt || '';
@@ -1418,6 +1449,7 @@ function buildSystem(chat, kctx) {
   if (typeof autoSystem === 'function') s += autoSystem(chat); // autonomer Modus
   if (typeof owuiSystem === 'function') s += owuiSystem(chat, kctx); // Gedächtnis, Wissens-Auszüge, Websuche-Hinweis
   if (typeof mcpSystem === 'function') s += mcpSystem(); // Hinweis zu MCP-Werkzeugen (mcp.js)
+  if (typeof sandboxSystem === 'function') s += sandboxSystem(chat); // Sandbox-Hinweis (sandbox.js, V91)
   if (typeof skillSystem === 'function') s += skillSystem(chat); // Skill-Liste (skills.js), bewusst ganz am Ende: der vordere Teil bleibt stabil für den Prompt-Cache des Servers
   return s.trim();
 }
@@ -1857,7 +1889,7 @@ async function generate(chatArg) {
   if (chat && chat._live) return; // Live-Ansicht ist schreibgeschützt
   if (runOf(chat)) return; // in diesem Chat arbeitet die KI schon
   // V84: Dateizugriff gewuenscht, aber noch kein Projekt: erst waehlen lassen (ohne Projekt gibt es keine Dateiwerkzeuge)
-  if (typeof projNeeded === 'function' && projNeeded(chat)) {
+  if (!chat.incognito && typeof projNeeded === 'function' && projNeeded(chat)) {
     if (!(await projPick(chat))) toast(T('Ohne Projekt gibt es keine Dateiwerkzeuge in diesem Chat.'), 4500);
   }
   trAbortAll(); // laufende Übersetzungen nicht mit dem Agenten konkurrieren lassen
@@ -1950,9 +1982,9 @@ async function generate(chatArg) {
       nudgeNext = false;
       nudgeText = '';
       let kctx = '';
-      try { kctx = typeof owuiKnowledge === 'function' ? await owuiKnowledge(chat) : ''; } catch { kctx = ''; } // passende Abschnitte aus den Wissenssammlungen
-      try { if (typeof projLoad === 'function') await projLoad(chat); } catch { /* PROJEKT.md optional */ }
-      try { if (typeof mcpRefresh === 'function') await mcpRefresh(); } catch { /* MCP optional */ }
+      try { kctx = !chat.incognito && typeof owuiKnowledge === 'function' ? await owuiKnowledge(chat) : ''; } catch { kctx = ''; } // passende Abschnitte aus den Wissenssammlungen
+      try { if (!chat.incognito && typeof projLoad === 'function') await projLoad(chat); } catch { /* PROJEKT.md optional */ }
+      try { if (!chat.incognito && typeof mcpRefresh === 'function') await mcpRefresh(); } catch { /* MCP optional */ }
       const sysText = buildSystem(chat, kctx);
       const cs = ctxStart(chat);
       const rawMsgs = nudgeNow ? [...chat.messages.slice(cs, -1), { role: 'user', content: nudgeMsg }] : chat.messages.slice(cs, -1);
@@ -1974,7 +2006,7 @@ async function generate(chatArg) {
         model,
         system: sysText,
         messages: cmp.messages,
-        params: (typeof qualityParams === 'function' ? qualityParams : (c, p) => p)(chat, typeof owuiParams === 'function' ? owuiParams(chat) : S.settings.params),
+        params: chat.incognito ? S.settings.params : (typeof qualityParams === 'function' ? qualityParams : (c, p) => p)(chat, typeof owuiParams === 'function' ? owuiParams(chat) : S.settings.params),
         tools: toolsFor(chat),
         thinkLevel: thinkId(chat),
         handlers: {
@@ -2054,7 +2086,7 @@ async function generate(chatArg) {
           am.stats.energyWh = en.ws / 3600;
           am.stats.avgPowerW = en.ws / Math.max(0.5, (tEndEn - live.t0) / 1000);
         }
-        if (am.stats && typeof usageRecord === 'function') usageRecord(am.stats, conn);   // Gesamtverbrauch (bleibt auch nach dem Loeschen von Chats)
+        if (!chat.incognito && am.stats && typeof usageRecord === 'function') usageRecord(am.stats, conn);   // Gesamtverbrauch (bleibt auch nach dem Loeschen von Chats)
         if (R.run && R.run.request) am.request = R.run.request;
         // (c) Vom Server gemessene Geschwindigkeit nachladen (z. B. Strata), ohne den Ablauf aufzuhalten
         if (conn.type !== 'ollama' && res.stats && res.stats.completionTokens > 20) {
@@ -2192,7 +2224,8 @@ async function runTool(tc, chat) {
   const base = { id: uid(), role: 'tool', name: tc.name, toolCallId: tc.id, args: tc.args, ts: Date.now() };
   tlState(tc.id, 'running');
   if (tc.name === 'ask_user') return runAskUser(tc, base, R);
-  if (tc.name === 'use_skill' && typeof skillRun === 'function') return skillRun(tc, base); // Skill laden (skills.js)
+  if ((tc.name === 'use_skill' || tc.name === 'skill_search') && typeof skillRun === 'function') return skillRun(tc, base); // Skill suchen und laden (skills.js)
+  if (tc.name === 'sandbox' && typeof sbxRun === 'function') return sbxRun(tc, base, rc, R); // Sandbox (sandbox.js, V91)
   if (String(tc.name).startsWith('mcp__') && typeof mcpRun === 'function') return mcpRun(tc, base, rc, R); // MCP-Werkzeug (mcp.js)
   if (tc.name === 'delegate_task') return runSubagent(tc, base, rc); // nur lesend: keine Freigabe nötig
   if (typeof autoRunTool === 'function') { const ar = autoRunTool(tc, base, rc); if (ar) return ar; } // autonomer Modus: Zähler, Schleifen, finish_task (auto.js)

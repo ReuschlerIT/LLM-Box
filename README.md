@@ -16,16 +16,16 @@ Von [Reuschler-IT](https://github.com/ReuschlerIT) · Windows, Linux und Android
 Die fertigen Programme hängen als Dateien am jeweiligen GitHub-Release, nicht mehr im Repository
 (die Windows-Programme sind rund 84 MB und gehören nicht in eine Quellcode-Geschichte):
 
-**Aktuelle Version 1.0.86:** [Releases](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.86)
+**Aktuelle Version 1.0.91:** [Releases](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.91)
 
 | Datei | Für |
 |---|---|
-| `LLM.Box.Setup.1.0.86.exe` | Windows 10/11 (Installer) |
-| `LLM.Box.1.0.86.portable.exe` | Windows 10/11 (portable, ohne Installation) |
-| `LLM-Box-1.0.86-android.apk` | Android 8.0 oder neuer |
+| `LLM.Box.Setup.1.0.91.exe` | Windows 10/11 (Installer) |
+| `LLM.Box.1.0.91.portable.exe` | Windows 10/11 (portable, ohne Installation) |
+| `LLM-Box-1.0.91-android.apk` | Android 8.0 oder neuer |
 
 Alle drei Programme entstehen aus derselben Quelle. Ältere Versionen stehen unter
-[Releases](https://github.com/ReuschlerIT/LLM-Box/releases) (1.0.83, 1.0.82, 1.0.70, 1.0.67, 1.0.65, 1.0.50).
+[Releases](https://github.com/ReuschlerIT/LLM-Box/releases) (1.0.86, 1.0.83, 1.0.82, 1.0.70, 1.0.67, 1.0.65, 1.0.50).
 
 Beide Versionen haben dieselbe Oberfläche und dasselbe Chat-Format, der Austausch zwischen PC und
 Handy funktioniert in beide Richtungen (QR-Code, WLAN oder JSON-Datei – siehe unten).
@@ -224,6 +224,22 @@ Der vollständige Verlauf **einzelner Versionen ab 1.0.36** steht in [`llm-box/U
   Kontext leert sich selbst, Weitermachen bis zum Ergebnis (`finish_task`), Höchstdauer und
   Werkzeug-Grenzen einstellbar, gefährliche Befehle werden blockiert
 - Ab 1.0.81 prüft sie vor dem Abschluss einmal selbst ihr Ergebnis („Abschluss einmal prüfen lassen")
+
+### Neu in 1.0.89 bis 1.0.91
+- **Sandbox (1.0.91):** Die KI legt selbstständig einen Container an (Docker oder Podman), führt darin
+  Befehle aus und tauscht Dateien mit dem Workspace – der Rechner bleibt unberührt. Eine Konsole zeigt
+  alles und erlaubt einzugreifen (Stopp, Übernehmen, Behalten, Löschen). Sichere Grenzen: nur eigene
+  Container, keine Privilegien, Ports nur lokal. Nur wenn Docker/Podman läuft.
+- **Inkognito-Chat (1.0.89):** Geister-Symbol startet einen Chat, der nirgends gespeichert wird und ohne
+  Systemprompt, Werkzeuge, Gedächtnis, Skills und MCP läuft – nur du und das Modell.
+- **Skill-Bibliothek (1.0.90):** 28 mitgelieferte Skills (Strata, Dateien/Office, Entwicklung,
+  KI-Entwicklung) in Deutsch, Englisch und Französisch. Neuer Modus **„Suche"**: im Prompt steht nur
+  ein kurzer Absatz, die KI findet Skills über `skill_search` – der Skill-Anteil wächst nicht mit der
+  Zahl der Skills. Skills auswählen, ein-/ausschalten und löschen.
+- **Prompt-Aufschlüsselung (1.0.90):** Klick auf den Kontext-Zähler zeigt die geschätzten Token je
+  Baustein (Systemprompt, Werkzeuge, Skills, MCP, Gedächtnis, Verlauf …).
+- **Darstellung (1.0.89):** Farbwerte direkt als HEX/RGB/HSL eintragbar, neues Design „LLM-Box",
+  eigene Fensterknöpfe in der Titelleiste (Windows), Gedankengang und Werkzeuge ohne Rahmen.
 
 ### Neu in 1.0.84 bis 1.0.86
 - **MCP-Server (1.0.86):** Die Box ist jetzt ein MCP-Client. Beliebig viele Server gleichzeitig –

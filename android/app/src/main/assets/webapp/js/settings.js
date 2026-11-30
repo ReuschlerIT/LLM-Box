@@ -66,7 +66,7 @@ Gefundene sensible Werte (Keys, Tokens, Auth-Header) sind Analyseergebnis zur Do
 kein Mittel für Zugriff auf fremde, nicht dir gehörende Konten/Server.`,
   params: { temperature: 0.7, topP: 0.9, topK: 40, repeatPenalty: 1.1, maxTokens: null, numCtx: 8192, autoCtx: true, minP: null, presencePenalty: null, seed: null, stop: '', keepAlive: '5m' },
   appearance: {
-    theme: 'light', accent: '#0b5cff', fontSize: 15, showStats: true, enterToSend: false, thinkOpen: false, calmDuringGen: true, thinkLang: 'auto', thinkInGerman: false, winMaterial: 'none', accentAlpha: null, alpha: { dark: {}, light: {} },
+    theme: 'light', accent: '#0b5cff', fontSize: 15, showStats: true, enterToSend: false, thinkOpen: false, flatSteps: true, calmDuringGen: true, thinkLang: 'auto', thinkInGerman: false, winMaterial: 'none', accentAlpha: null, alpha: { dark: {}, light: {} },
     fontFamily: 'default', fontFamilyCustom: '', codeFont: 'default', codeFontCustom: '',
     lineHeight: 1.65, messageWidth: 820, radius: 10, sidebarWidth: 268,
     bgMode: 'brand', bgImage: '', bgOpacity: 75, bgBlur: 0,
@@ -164,6 +164,19 @@ function migrateV84(silent) {
   S.settings.workspace.toolsEnabled = false;
   api.store.set('settings', S.settings);
   if (!silent) setTimeout(() => toast(T('Neu in 1.0.84: Dateizugriff ist für neue Chats aus, der Workspace gilt je Projekt (Knopf „Projekt“ im Chat). Einstellungen sind neu geordnet.'), 10000), 2500);
+  return true;
+}
+
+/* Einmalig (V90): Die mitgelieferte Skill-Bibliothek (28 Skills) zu den Standard-Skills hinzufügen und auf den Suchmodus stellen:
+   Im Prompt steht dann nur noch ein Hinweis statt einer Skill-Liste. Gelöschte Standard-Skills kommen nicht wieder (skills.removed). */
+function migrateV90(silent) {
+  if (S.settings.migV90) return false;
+  S.settings.migV90 = true;
+  let n = 0;
+  if (typeof skillSeed === 'function') n = skillSeed();
+  if (typeof skillCfg === 'function') skillCfg();   // legt mode = 'search' und removed = [] an
+  api.store.set('settings', S.settings);
+  if (!silent && n) setTimeout(() => toast(T('Neu in 1.0.90: Skill-Bibliothek mit 28 Skills. Die KI durchsucht sie bei Bedarf, im Prompt steht nur ein kurzer Hinweis (Einstellungen → Skills).'), 10000), 3000);
   return true;
 }
 // Einmalig (V65): bestehende Installationen bekommen das IQ3-Profil genau einmal; danach gilt, was der Nutzer einstellt.
@@ -614,7 +627,7 @@ const THEME_PRESETS = [
   { name: 'Reuschler-IT', theme: 'dark', accent: '#0b5cff', colors: {} },
   { name: 'Graphit', theme: 'dark', accent: '#5b9dff', colors: { bg: '#17191e', side: '#111317', raised: '#1f2229', input: '#1a1d23', line: '#2b2f38', text: '#e8eaee', textDim: '#9aa0ab', codeBg: '#0f1114' } },
   { name: 'OLED-Schwarz', theme: 'dark', accent: '#0b5cff', colors: { bg: '#000000', side: '#000000', raised: '#0e0e12', input: '#08080b', line: '#1c1c22', text: '#f0f0f4', textDim: '#9a9aa6', codeBg: '#050507' } },
-  { name: 'Wald', theme: 'dark', accent: '#3ecf8e', colors: { bg: '#0c1512', side: '#08100d', raised: '#13211c', input: '#0f1b17', line: '#1d3129', text: '#e6f1ec', textDim: '#8fb0a2', codeBg: '#07100c' } },
+  { name: 'LLM-Box', theme: 'dark', accent: '#ededed', colors: { bg: '#191919', side: '#1f1f1f', raised: '#404040', input: '#303030', userBubble: '#242424', text: '#e9e9e9', textDim: '#e9e9e9', line: '#343434', codeBg: '#1c1c1c' } },
   { name: 'Violett', theme: 'dark', accent: '#9b7bff', colors: { bg: '#12101f', side: '#0d0b19', raised: '#1b1830', input: '#161328', line: '#2a2548', text: '#ece9fa', textDim: '#a39dc8', codeBg: '#0a0814' } },
   { name: 'Hell', theme: 'light', accent: '#0b5cff', colors: {} },
   { name: 'Warmgrau', theme: 'light', accent: '#c2692b', colors: { bg: '#faf8f5', side: '#f1ede7', raised: '#ece6de', input: '#ffffff', line: '#ddd5c9', text: '#2a2620', textDim: '#6b6358', codeBg: '#f4efe8' } },
@@ -652,6 +665,55 @@ const COLOR_FIELDS = [
   ['line', 'Rahmen & Trennlinien', null],
   ['codeBg', 'Codeblöcke', null],
 ];
+
+/* Farbeingabe: #RGB, #RRGGBB, RRGGBB, rgb(r, g, b), "r, g, b" oder hsl(h, s%, l%) -> '#rrggbb' (null bei ungueltiger Eingabe) */
+function parseColorInput(str) {
+  let t = String(str || '').trim().toLowerCase();
+  if (!t) return null;
+  const h2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  let m = t.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    return '#' + h;
+  }
+  m = t.match(/^hsla?\(\s*(-?[\d.]+)(?:deg)?[\s,]+([\d.]+)%?[\s,]+([\d.]+)%?\s*(?:[,/]\s*[\d.]+%?\s*)?\)$/);
+  if (m) {
+    const hh = ((+m[1] % 360) + 360) % 360, ss = Math.min(100, +m[2]) / 100, ll = Math.min(100, +m[3]) / 100;
+    const k = (n) => (n + hh / 30) % 12, a = ss * Math.min(ll, 1 - ll);
+    const f = (n) => ll - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return '#' + h2(f(0) * 255) + h2(f(8) * 255) + h2(f(4) * 255);
+  }
+  t = t.replace(/^rgba?\(/, '').replace(/\)$/, '');
+  m = t.match(/^\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*[,/]\s*[\d.]+%?)?\s*$/);
+  if (m && [m[1], m[2], m[3]].every((v) => +v <= 255)) return '#' + h2(+m[1]) + h2(+m[2]) + h2(+m[3]);
+  return null;
+}
+/* Textfeld fuer HEX/RGB neben dem Farbwaehler. Uebernimmt erst bei Enter oder beim Verlassen des Feldes,
+   damit waehrend des Tippens nichts neu aufgebaut wird; ungueltige Eingaben werden zurueckgesetzt. */
+function colorTextInput(getVal, setVal) {
+  const inp = el('input', { type: 'text', class: 'hex', spellcheck: 'false', autocomplete: 'off', title: 'HEX (#ededed) oder RGB (237, 237, 237) eintragen, Enter zum Übernehmen' });
+  const show = () => { inp.value = getVal() || ''; inp.classList.remove('bad'); };
+  const apply = () => {
+    const raw = inp.value.trim();
+    if (raw === '' || /^standard$/i.test(raw)) { show(); return; }
+    const hex = parseColorInput(raw);
+    if (!hex) { inp.classList.add('bad'); toast(T('Ungültige Farbe. Beispiele: #ededed oder 237, 237, 237'), 3500); return; }
+    inp.classList.remove('bad');
+    setVal(hex);
+    inp.value = hex;
+  };
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); apply(); }
+    else if (e.key === 'Escape') { show(); }
+  });
+  inp.addEventListener('change', apply);
+  inp.addEventListener('blur', () => { if (inp.classList.contains('bad')) show(); });
+  inp.sync = show;
+  show();
+  return inp;
+}
 
 function defaultColor(key, th, accent, cust) {
   const d = DEFAULT_COLORS[th];
@@ -727,18 +789,19 @@ function tabAppearance() {
       return [r, n];
     };
     const accent = el('input', { type: 'color', value: a.accent });
-    accent.addEventListener('input', () => { a.accent = accent.value; commit(); });
+    const accentHex = colorTextInput(() => a.accent, (hex) => { a.accent = hex; accent.value = hex; commit(); });
+    accent.addEventListener('input', () => { a.accent = accent.value; accentHex.value = accent.value; accentHex.classList.remove('bad'); commit(); });
     const accentAlpha = alphaCtl(() => (a.accentAlpha == null ? 100 : a.accentAlpha), (v) => { a.accentAlpha = v >= 100 ? null : v; });
     const swatches = ['#0b5cff', '#4cc3a0', '#e08a5b', '#d672b5', '#e0b84c', '#9b7bff'].map((c) =>
       el('button', { class: 'icon-btn', style: { background: c, width: '22px', height: '22px', borderRadius: '50%' }, title: c, onclick: () => { a.accent = c; commit(); render(); } })
     );
-    wrap.append(el('h3', { text: `Farben (${th === 'dark' ? 'dunkler' : 'heller'} Modus)` }), frow('Akzentfarbe', 'Buttons, Markierungen, Links. Erste Farbe = Reuschler-IT-Blau. Der Regler stellt die Deckkraft ein.', [accent, ...accentAlpha, ...swatches]));
+    wrap.append(el('h3', { text: `Farben (${th === 'dark' ? 'dunkler' : 'heller'} Modus)` }), frow('Akzentfarbe', 'Buttons, Markierungen, Links. Erste Farbe = Reuschler-IT-Blau. Der Regler stellt die Deckkraft ein.', [accent, ...accentAlpha, ...swatches]), frow('Akzentfarbe als HEX oder RGB', 'Zum Beispiel #ededed oder 237, 237, 237. Mit Enter übernehmen.', accentHex));
     for (const [key, label, hint] of COLOR_FIELDS) {
       const inp = el('input', { type: 'color', value: cust[key] || defaultColor(key, th, a.accent, cust) });
-      const hex = el('span', { class: 'hex', text: cust[key] || 'Standard' });
       const alp = a.alpha[th];
       const reset = el('button', { class: 'btn sm', text: 'Standard', disabled: !cust[key] && alp[key] == null, onclick: () => { delete cust[key]; delete alp[key]; commit(); render(); } });
-      inp.addEventListener('input', () => { cust[key] = inp.value; hex.textContent = inp.value; reset.disabled = false; commit(); });
+      const hex = colorTextInput(() => cust[key] || defaultColor(key, th, a.accent, cust), (v) => { cust[key] = v; inp.value = v; reset.disabled = false; commit(); });
+      inp.addEventListener('input', () => { cust[key] = inp.value; hex.value = inp.value; hex.classList.remove('bad'); reset.disabled = false; commit(); });
       const ctl = alphaCtl(() => (alp[key] == null ? 100 : alp[key]), (v) => { if (v >= 100) delete alp[key]; else alp[key] = v; reset.disabled = false; });
       wrap.append(frow(label, hint, [inp, hex, ...ctl, reset]));
     }
@@ -797,6 +860,7 @@ function tabAppearance() {
       frow('Rundung der Ecken (px)', null, [rr, rn]),
       frow('Breite der Seitenleiste (px)', null, [sr, sn]),
       frow('Statistik unter Antworten', 'Tokens pro Sekunde, Prompt-, Antwort- und Gesamt-Tokens, Startzeit und Dauer.', bindSwitch('appearance.showStats')),
+      frow('Gedankengang und Werkzeuge ohne Rahmen', 'Ein: Gedankengang und Werkzeug-Aufrufe erscheinen als schlichte, aufklappbare Zeilen ohne Kasten (wie in Claude Code). Aus: jeweils eine eigene Karte mit Rahmen.', bindSwitch('appearance.flatSteps')),
       frow('Gedankengang beim Denken aufklappen', 'Aus: eingeklappt, dabei pulsieren drei Punkte, solange die KI denkt.', bindSwitch('appearance.thinkOpen')),
       frow('Gedankengänge anzeigen', 'Im Chat: wie bisher, ein einklappbarer Gedankengang bei jeder Antwort. Eigenes Dropdown: Alle Gedankengänge des Chats stehen gesammelt in einem einklappbaren Feld, und der Chat bleibt frei davon.', (() => { const s = bindSelect('thinkDock.mode', [{ value: 'inline', label: 'Im Chat (wie bisher)' }, { value: 'dock', label: 'Als eigenes Dropdown' }]); s.addEventListener('change', () => tdModeChanged()); return s; })()),
       frow('Position des Gedankengänge-Dropdowns', 'Gilt für „Als eigenes Dropdown“. „Frei schwebend“ lässt sich an der Kopfzeile verschieben und an der Ecke in der Größe ändern. Links und Rechts brauchen ein Fenster von mindestens etwa 760 Pixel Breite, sonst liegt das Dropdown über dem Eingabefeld. Die Position lässt sich auch direkt im Dropdown ändern.', (() => { const s = bindSelect('thinkDock.pos', [{ value: 'composer', label: 'Über dem Eingabefeld' }, { value: 'top', label: 'Oben im Chatfenster' }, { value: 'left', label: 'Links' }, { value: 'right', label: 'Rechts' }, { value: 'float', label: 'Frei schwebend' }]); s.addEventListener('change', () => tdModeChanged()); return s; })()),

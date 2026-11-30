@@ -2830,3 +2830,42 @@ ausgefuehrt.**
   Fundstellen. GitHub-Release 1.0.86 mit 3 Assets (APK, Setup, Portable), online verifiziert.
 - **Naechster Schritt:** Windows-Programm installieren/starten (nur gebaut und gescannt), MCP mit
   echtem REA-Server testen, Geraetetest der APK (MCP/Projekte/Entdecker als Desktop-only-Hinweise).
+
+## 119. LLM Box auf 1.0.91 gebracht und veroeffentlicht (Sandbox, Inkognito, Skill-Bibliothek) (30.11.2026)
+
+- **Ausloeser:** Der Nutzer meldete eine neue Version 1.0.91 und bat, sie wie ueblich zu bauen und
+  auf github.com/ReuschlerIT/LLM-Box zu veroeffentlichen. Quelle im Workspace war bereits 1.0.91
+  (package.json, UPDATE-Abschnitte 1.0.89, 1.0.90, 1.0.91; neue Dateien incognito.js, skills-lib.js,
+  promptsize.js, sandbox.js, skillscripts.js, skill-scripts/, i18n-lex-v89/90/91.js). Repo stand auf
+  1.0.86 (035077b).
+- **Workspace-Pfad geaendert:** Der Workspace-Ordner wurde umbenannt (anderer Name als bisher).
+  tmp-clean-build-setup.ps1 auf den neuen Quellpfad umgestellt. tmp-repo-apply.ps1 arbeitet von
+  C:\LLM-Box-build und war nicht betroffen.
+- **Neue Projekt-Funktion wirksam:** Zu Beginn meldeten die Werkzeuge „Kein Projekt gewaehlt" (die
+  1.0.84/1.0.91-Funktion „Dateizugriff fuer neue Chats aus"). Der Nutzer waehlte den LLM-Box-Ordner
+  ueber den Knopf „Projekt"; danach arbeiteten die Werkzeuge wieder.
+- **Drei Versionen auf einmal:** 1.0.89 (Inkognito-Chat, Farben als HEX/RGB/HSL, Design LLM-Box,
+  Fensterknöpfe, Gedankengang ohne Rahmen), 1.0.90 (Skill-Bibliothek 28 Skills + Suche, Skills
+  auswaehlen/loeschen, Skill-Skripte im Programm, Prompt-Aufschluesselung), 1.0.91 (Sandbox Docker/
+  Podman mit Konsole, Chat-Import-Korrektur).
+- **Android-Port:** webapp per build-android.ps1 auf 1.0.91; build.gradle versionCode 86 -> 91 /
+  versionName 1.0.91-android. 16 Build-Patches greifen weiterhin (patch-check: 0 Abbrueche).
+- **Neue Desktop-only-Kanäle gekapselt:** check-api.js meldete 5 fehlende Kanäle (winControl,
+  onWindowMaximized, sandbox, skills, skills.scripts). Alle sind bereits defensiv gekapselt: app.js
+  prueft !api.winControl und plat-win; sandbox.js nutzt sbxApi(); skills.js prueft api.skills &&
+  api.skills.scripts. desktopOnly-Liste in check-api.js entsprechend erweitert. Danach: keine
+  fehlenden Kanäle. Neue Module (incognito.js, skills-lib.js, promptsize.js, sandbox.js,
+  i18n-lex-v89/90/91.js) in der webapp eingebunden und vorhanden.
+- **Pruefung:** alle 11 Prueflaeufe bestanden, 0 Fehler (tmp-test91.txt); UI-Boot 77 geprueft.
+- **Bereinigte Build-Kopie** frisch auf 1.0.91 (tmp-clean-setup-91.txt); eigene Quelle sauber.
+- **Artefakte gebaut und gescannt (alle sauber):** APK 12.007.973 B (versionCode 91, 7 Fundstellen
+  nur UAC-Wortmeldungen), Setup 84.255.179 B (4 Zufallsbytefolgen), portable 84.012.941 B (4),
+  app.asar 472 Dateien 8 Fundstellen (Urheberangabe + 7 UAC-Wortmeldungen), 0 kritisch.
+- **Doku auf 1.0.91:** README.md (Download-Tabelle, Abschnitt „Neu in 1.0.89 bis 1.0.91"),
+  RELEASE.md (Titel, Kopf, Programmtabelle, gemeinsamer Abschnitt 1.0.71-1.0.91, Gepraeft-Teil),
+  beide UPDATE.md (llm-box/UPDATE.md enthaelt 1.0.89/1.0.90/1.0.91).
+- **Veroeffentlichung:** tmp-repo-apply.ps1 (Abgleich beider Ebenen), Commit + git push origin main,
+  Tag 1.0.91 gesetzt und gepusht. Historien-Scan: 0 personenbezogene Fundstellen. GitHub-Release
+  1.0.91 mit 3 Assets (APK, Setup, Portable), online verifiziert.
+- **Naechster Schritt:** Windows-Programm installieren/starten (nur gebaut und gescannt), Sandbox mit
+  echtem Docker/Podman testen, Geraetetest der APK (Inkognito, Skills-Suche, Sandbox als Desktop-only).

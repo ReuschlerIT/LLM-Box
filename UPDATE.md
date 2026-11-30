@@ -1564,3 +1564,97 @@ Vorgängerversion: 1.0.85
 
 ## Geänderte Dateien
 `mcp.js` (neu), `main.js`, `preload.js`, `package.json`, `package-lock.json`, `renderer/index.html`, `renderer/styles.css`, `renderer/js/app.js`, `settings.js`, `settingsgroups.js`, `mcp.js` (Oberfläche, neu), `i18n-lex-v86.js` (neu), `UPDATE.md`.
+
+# Update: Version 1.0.89
+
+Vorgängerversion: 1.0.86 (Stand des hochgeladenen Archivs). Diese Version fasst alle Änderungen seit 1.0.86 zusammen, auch die Zwischenstände 1.0.87 und 1.0.88.
+
+## Neu: Inkognito-Chat
+- Das **Geister-Symbol** oben rechts (neben dem Kontext-Knopf) startet einen Inkognito-Chat, ein zweiter Klick beendet ihn. Danach ist **nur das Chatfenster sichtbar**: Seitenleiste, Workspace-Panel, Monitor, Statuszeile und alle Zusatzknöpfe sind ausgeblendet. Auch Verbindung und Modell sind ausgeblendet. Sichtbar bleiben Denkaufwand und Anhängen von Dateien (beide linksbündig im Eingabefeld) und eine schmale Leiste mit „Neuer Chat“ und „Beenden“. In der Titelleiste steht mittig das Geister-Symbol mit „Inkognito-Chat“ (unter Linux im Fenstertitel).
+- **Nie gespeichert:** weder in der Chatliste noch auf der Platte oder auf dem Hub, auch nicht im Gesamtverbrauch. Der Chat verschwindet beim Beenden oder Schließen der App. Auch eine laufende Antwort wird beim Beenden abgebrochen.
+- **Nichts greift im Hintergrund:** kein Systemprompt (auch keine Sprachregel) und kein Assistent, keine Werkzeuge (Dateien, Befehle, Unteragenten, Rückfragen, Websuche), kein Gedächtnis (auch „/merke“ speichert nichts und geht als normaler Text), keine Wissenssammlungen, keine Skills, keine MCP-Server, kein Projekt, kein autonomer Modus, keine Prompt-Vorlagen im „/“-Menü. Das Modell bekommt nur deine Nachrichten und angehängte Dateien.
+- Die **Modell-Parameter** der Einstellungen (Temperatur, Top-P, Kontextlänge, Denkaufwand) gelten weiter, weil sie zur Verbindung und zum Modell gehören. Das Modellprofil für Werkzeuge („Werkzeug-Temperatur“) greift nicht.
+- **Beenden:** Du kehrst zu deinem vorherigen Chat zurück, ein dort angefangener Entwurf samt Anhängen bleibt erhalten. Öffnest du einen anderen Chat, wird Inkognito ebenfalls beendet. „Neuer Chat“ (Strg+N) im Inkognito-Modus verwirft den bisherigen Chat und beginnt einen neuen.
+- Neue Datei `renderer/js/incognito.js`. Die Sperren stehen an den zentralen Stellen in `app.js`: `useTools`, `toolsFor`, `buildSystem`, `saveChatNow` und `generate`.
+- Übersetzungen: `i18n-lex-v89.js` (Deutsch ist der Quelltext, dazu Englisch und Französisch). Das gilt auch für alle anderen neuen Texte dieser Version.
+
+## Farben eintragen (Einstellungen → Darstellung)
+- Neben jedem Farbwähler gibt es ein Textfeld für **HEX** (`#ededed`, `ededed`, `#fff`), **RGB** (`237, 237, 237`, `rgb(237,237,237)`) und **HSL**. Übernommen wird mit Enter oder beim Verlassen des Feldes; ungültige Eingaben werden rot markiert und zurückgesetzt. Die Akzentfarbe hat dafür eine eigene Zeile.
+- Grund: Im Farbwähler des Systems ließen sich Werte nur löschen, nicht eintippen. Das Textfeld baut beim Tippen nichts neu auf.
+
+## Design „LLM-Box“ statt „Wald“
+- Akzent `#ededed`, Chat-Hintergrund `#191919`, Seitenleiste und Titelleiste `#1f1f1f`, Karten, Schaltflächen und Auswahlfelder `#404040`, Eingabefeld `#303030`, Deine Nachrichten `#242424`, Text und zweite Textfarbe `#e9e9e9`, Rahmen und Trennlinien `#343434`, Codeblöcke `#1c1c1c`. Antworten der KI ohne eigene Blase (transparent zum Chat-Hintergrund).
+- Die Schrift auf Akzentflächen (Senden-Knopf, primäre Schaltflächen, Auswahl-Antworten) wird bei hellem Akzent automatisch dunkel.
+- **Schalter:** Bei hellem Akzent war der Knopf eines eingeschalteten Schalters weiß auf hellem Grund und kaum zu sehen. Er nimmt jetzt die Kontrastfarbe zum Akzent. Das gilt für alle Schalter in den Einstellungen und auf der Hauptoberfläche.
+
+## Fensterknöpfe in der Titelleiste (Windows)
+- Minimieren, Maximieren/Wiederherstellen und Schließen sind eigene Knöpfe in der Titelleiste statt des überlagerten System-Overlays. Verschieben und Doppelklick zum Maximieren funktionieren weiter. Linux behält die Titelleiste des Desktops.
+
+## Gedankengang und Werkzeuge ohne Rahmen
+- Gedankengang und Werkzeug-Aufrufe erscheinen als schlichte, aufklappbare Zeilen ohne Kasten, mit dünner Linie links am aufgeklappten Inhalt (wie in Claude Code). Schalter: Einstellungen → Darstellung → „Gedankengang und Werkzeuge ohne Rahmen“ (Standard: an).
+
+## Geprüft
+- Syntaxprüfung aller geänderten JavaScript-Dateien, Test des Farbparsers und ein Durchlauf der Oberfläche in einer simulierten Umgebung (jsdom) für den Inkognito-Modus: Start, Beenden, „Neuer Chat“, leerer Systemprompt, keine Werkzeuge, kein Speichern, kein Verbrauchseintrag, „/merke“ speichert nichts.
+- **Nicht** in echtem Electron und nicht mit einem echten Modell getestet. Das gilt besonders für die Fensterknöpfe (Verschieben, Fensterrand), die Darstellung und das Verhalten der Schalter.
+
+## Geänderte Dateien
+`main.js`, `preload.js`, `package.json`, `package-lock.json`, `renderer/index.html`, `renderer/styles.css`, `renderer/js/app.js`, `settings.js`, `owui.js`, `util.js`, `incognito.js` (neu), `i18n-lex-v89.js` (neu), `docs/HANDBUCH.md`, `UPDATE.md`.
+
+
+# Update: Version 1.0.90
+
+Vorgängerversion: 1.0.89. Schwerpunkt: Skill-Bibliothek mit Suche statt Liste im Prompt, Auswählen und Löschen von Skills, Prompt-Aufschlüsselung.
+
+## Neu: Skill-Bibliothek (28 Skills, Deutsch, Englisch, Französisch)
+- Zu den 4 Standard-Skills kommen 28 mitgelieferte Skills: Strata (12), Dateien und Office (file-reader, office-docx, office-xlsx, office-pptx, pdf-tools, office-docx-xml), Entwicklung (git, Python, Node/npm, WSL, Android-SDK in WSL) und KI-Entwicklung (lokaler Modellserver, LLM-API anbinden, Prompts testen, Daten vorbereiten, Geheimnisse und Sicherheit). Sie folgen der Sprache der Oberfläche; Namen, Beschreibungen und Anleitungen gibt es in allen drei Sprachen.
+- Neue Datei `renderer/js/skills-lib.js` (erzeugt aus `docs/skills/de|en|fr`, Generator `docs/skills/build-skills-lib.py`). `skills.js` hängt sie an `SKILL_BUILTINS` an.
+- Bestehende Installationen bekommen die neuen Skills einmalig (`migrateV90`). Eigene Schalter, bearbeitete und gelöschte Standard-Skills bleiben unangetastet.
+- Eine geladene Anleitung darf bis 8000 Zeichen lang sein (vorher 6000), weil die französischen Fassungen länger sind.
+
+## Neu: Skill-Suche statt Liste im Prompt
+- **Auslöser:** Mit vielen Skills sollte nicht für jeden Skill eine Zeile im Prompt stehen. Neuer Skill-Modus **„Suche“** (Standard): Im Prompt steht nur ein Absatz, dazu die Werkzeuge `skill_search` (Stichwörter) und `use_skill` (Anleitung laden). Der Anteil der Skills am Prompt ist damit konstant (gemessen etwa 360 Token) und wächst nicht mit der Zahl der Skills. Der alte Listenmodus (höchstens 15 Zeilen, gemessen etwa 780 Token) bleibt als Einstellung.
+- Die Suche wertet Name und Beschreibung in allen drei Sprachen aus (die KI darf Englisch fragen, die Oberfläche kann Deutsch sein) und zusätzlich den Text in der aktuellen Sprache. `use_skill` nimmt den Namen in jeder Sprache und die interne Kennung. Findet die Suche nichts, nennt sie alle Namen.
+- Neue Einstellung `skills.mode` (`search` oder `list`) und `skills.removed` (gelöschte Standard-Skills).
+
+## Neu: Skills auswählen und löschen (Einstellungen → Skills)
+- Auswahlfeld je Zeile, „Alle auswählen“, Filterfeld, „Auswahl einschalten“, „Auswahl ausschalten“, **„Ausgewählte löschen (n)“** und **„Alle löschen“** (jeweils mit Rückfrage). Gelöschte Standard-Skills kommen bei Updates nicht von selbst zurück, „Standard-Skills wiederherstellen“ holt sie zurück.
+
+## Neu: Skripte der Skills im Programm
+- Die Python-Skripte der Datei-, Office- und Strata-Skills liegen in `skill-scripts/` (13 Dateien, `docx_replace.py` mit der Korrektur für Platzhalter in Tabellen und Fußzeilen, `preview.py` nur einmal). Beim Start kopiert `skillscripts.js` sie in den Datenordner (`…/skill-scripts`, nur bei neuer Version oder fehlender Datei). `skills.js` ersetzt beim Laden eines Skills `scripts/NAME.py` durch den vollen Pfad (mit Anführungszeichen und Schrägstrichen, geht auch bei Leerzeichen im Pfad). Manuelles Kopieren entfällt. Unter Android gibt es den Ordner nicht; dann steht ein Hinweis am Ende der Anleitung.
+- Korrigiert gegenüber dem Skill-Paket: `strata-knowledge-graph` (Standard von `neighbors` ist nur `outgoing`), Chunk-Größe für RAG in `daten-vorbereiten` und `strata-rag-vectors` einheitlich (500 bis 1000 Zeichen, etwa 100 Überlappung), `strata-mcp-setup` erklärt die Eintragung in der LLM Box.
+
+## Neu: Prompt-Aufschlüsselung
+- Klick auf den **Kontext-Zähler** oben rechts: Tabelle der geschätzten Token je Baustein (Systemprompt und Hinweise, Werkzeuge für Dateien/Websuche/Skills/MCP, Skill-Hinweis, Gedächtnis, Projektanweisungen, Autonom, Verlauf, Eingabe) und, falls vorhanden, der zuletzt vom Server gemeldete Wert. Neue Datei `renderer/js/promptsize.js`. Sie liest nur und verändert den Prompt nicht.
+- **Messung (jsdom, Standardprofil, Dateizugriff an, 12 Werkzeuge):** Systemprompt etwa 3,5K Zeichen, Werkzeug-Definitionen etwa 6,5K, Skill-Liste etwa 0,5K, zusammen rund 3K Token. Die Skills verursachen also nicht Prompts im Bereich von 90K Token. Wo so viel herkommt, zeigt die Aufschlüsselung (häufig MCP-Werkzeuge, Projektanweisungen, Gedächtnis, Verlauf, Anhänge oder die Chat-Vorlage des Servers).
+
+## Geprüft
+- Syntaxprüfung aller geänderten JavaScript-Dateien und Durchlauf der Oberfläche in einer simulierten Umgebung (jsdom): Start, Migration (frisch und mit bestehenden Einstellungen), Skills-Bereich in Deutsch, Englisch und Französisch ohne deutsche Reste, Filter, Auswahl, Ein-/Ausschalten, Löschen (einzeln, ausgewählt, alle, Abbrechen), Wiederherstellen, Moduswechsel, Suche und `use_skill` in allen drei Sprachen, Pfad-Ersetzung (auch mit Leerzeichen), Prompt-Aufschlüsselung, Kopieren der Skripte (`skillscripts.js`). Die Skill-Texte sind strukturell gegen das deutsche Original geprüft (Abschnitte, Codeblöcke wortgleich, Befehle vorhanden); die Skripte liefen mit den Testdateien des Skill-Pakets.
+- **Nicht** in echtem Electron, nicht mit einem echten Modell und nicht als gebaute Datei getestet. Das gilt besonders für das Kopieren der Skripte aus der installierten (gepackten) App, den Knopf „Ordner öffnen“ und die Suche mit kleinen lokalen Modellen (ob sie `skill_search` zuverlässig aufrufen). Fallback: Modus „Liste im Prompt“. Der Android-Build (`build-android.ps1`) lag nicht vor: `skills-lib.js`, `promptsize.js` und `i18n-lex-v90.js` müssen dort wie die anderen Skriptdateien eingebunden sein.
+
+## Geänderte Dateien
+`main.js`, `preload.js`, `package.json` (Version, `build.files`), `package-lock.json`, `skillscripts.js` (neu), `skill-scripts/` (neu), `renderer/index.html`, `renderer/styles.css`, `renderer/js/app.js`, `settings.js`, `skills.js`, `skills-lib.js` (neu), `promptsize.js` (neu), `i18n-lex-v90.js` (neu), `docs/skills/` (neu), `docs/HANDBUCH.md`, `UPDATE.md`.
+
+
+# Update: Version 1.0.91
+
+Vorgängerversion: 1.0.90. Schwerpunkt: Sandbox (Container) für die KI mit Konsole zum Mitlesen und Eingreifen.
+
+## Neu: Sandbox für Tests und Installationen
+- Die KI legt selbstständig einen **Container** an (Docker oder Podman), führt darin Befehle aus, schreibt und liest Dateien, kopiert Dateien zwischen Workspace und Sandbox, ändert die Grenzen, fährt sie herunter und hoch und löscht sie. Ein einziges Werkzeug `sandbox` mit der Angabe `action` (create, list, start, stop, exec, put, get, copy_in, copy_out, update, delete). Gemessene Schema-Größe rund 570 Token, **nur wenn Docker/Podman läuft**; sonst gibt es weder Werkzeug noch Hinweis im Prompt.
+- **Konsole** (neu: `renderer/js/sandbox.js`): schwebendes Fenster, öffnet sich über das Chip „Sandbox“ neben dem Dateizugriff-Knopf oder von selbst, wenn die KI eine Sandbox anlegt. Zeigt Befehle der KI und eigene, Ausgabe, Systemmeldungen, Zustand und Restzeit bis zum automatischen Löschen. Auswahl bei mehreren Sandboxes.
+- **Eingreifen:** Stopp (bricht den laufenden Befehl ab; die KI erfährt „Vom Nutzer abgebrochen“), Übernehmen/Zurückgeben (KI wird abgewiesen, solange du arbeitest), Behalten, Herunterfahren/Hochfahren, Löschen, Leeren, Eingabezeile für eigene Befehle, „Shell-Befehl kopieren“ (`docker exec -it …` für eine echte Shell im Terminal).
+- **Freigaben** (Einstellungen → Sandbox → Nachfragen): „Nur Anlegen und Dateien kopieren“ (Standard), „Jede Aktion“, „Nie fragen“. Nutzt den vorhandenen Freigabe-Dialog, inklusive „Immer in diesem Chat erlauben“. Im autonomen Modus und bei „Alle Befehle erlaubt“ wird nie gefragt.
+- **Automatisch löschen:** nach einstellbarer Zeit ohne Nutzung (Standard 30 Minuten, 0 = nie), beim Beenden der App (außer behaltene), beim Löschen des Chats; Aufräumen von Resten früherer Sitzungen über „Alle Sandboxes löschen“. Ein laufender Befehl verhindert das Löschen.
+- **Sicherheit:** Ausführung ohne Shell (Argumentlisten), alle Eingaben geprüft (Name, Image, Pfade, Ports, Zahlen). Nur Container mit Präfix `llmbox-sbx-` und Label `llmbox.sandbox` werden angefasst. Kein `--privileged`, kein Volume, kein Docker-Socket, Ports nur an `127.0.0.1`, `--memory`, `--cpus`, `--pids-limit 512`, `no-new-privileges`, wahlweise Netzwerk aus. Dateiaustausch nur im Workspace (`safe()` in `main.js`). Höchstzahl gleichzeitiger Sandboxes einstellbar (Standard 3).
+- Neue Dateien: `sandbox.js` (Manager im Hauptprozess), `renderer/js/sandbox.js`, `renderer/js/i18n-lex-v91.js` (Englisch und Französisch). Neue Schnittstelle `api.sandbox` in `preload.js`, Handler `sbx:*` in `main.js`, Einstellungen unter **Einstellungen → Fähigkeiten → Sandbox**. Unter Android und im Hub gibt es keine Sandbox; die Oberfläche läuft dort unverändert.
+
+- **Chip „Sandbox“ immer sichtbar (Desktop):** Ohne Docker/Podman ist es ausgegraut; ein Klick öffnet die Konsole mit der Erklärung (nicht installiert oder Dienst läuft nicht) und „Erneut prüfen“. Vorher blieb das Chip ohne erkanntes Docker unsichtbar. Es hat jetzt ein **Icon** (Würfel), wie die anderen Knöpfe der Leiste, und zeigt die Zahl der Sandboxes als Abzeichen; zuvor war es dort ein leerer Knopf, weil die Leiste den Text der Chips ausblendet.
+
+- **Chat-Import (Korrektur):** Eine Chat-Datei der LLM Box wurde nicht gefunden, wenn mehr als 40 % ihrer Nachrichten Werkzeug-Nachrichten waren (Beispiel: 1309 von 2401). Die Erkennung zählte nur `user` und `assistant` und verlangte 60 %. Jetzt zählen `tool` und `system` als bekannte Rollen. Zusätzlich werden **Chat-Dateien der LLM Box selbst** (`chats/ID.json`) vollständig importiert: alle Nachrichten unverändert mit Werkzeug-Ergebnissen, Gedankengang und Statistik, Titel, Zeiten, Modell und Kontext-Start. **Nicht** übernommen werden Freigaben (`perm`, auch „alle Befehle erlaubt“), Autonom-Modus, Dateizugriff, Unteragenten und Projekt: Sie gehören dem Zielgerät. Der Chat bekommt eine neue ID; die Verbindung bleibt, wenn es sie gibt, sonst gilt die aktive. Die zugehörige `…meta.json` wird nicht gebraucht und still ignoriert. Erneuter Import wird als „bereits importiert“ erkannt. Geändert: `renderer/js/strataimport.js`, `i18n-lex-v91.js`.
+
+## Geprüft
+- Syntaxprüfung aller JavaScript-Dateien; Tests gegen einen **Docker-Simulator** (nachgebildete CLI, die unbekannte Flags wie Docker ablehnt): Erkennung (fehlt, Dienst aus, Podman), Anlegen mit Grenzen und Labels, Eingabeprüfung, Befehle (Exit-Code, Zeitlimit, Abbruch, lange Ausgabe, Befehl als ein Argument), Dateien, Strom, Übernehmen, Behalten, Auto-Löschen, fremde Container unerreichbar, Aufräumen. Dazu Oberfläche in jsdom: Werkzeug-Sichtbarkeit, Freigaben in allen Modi, kompletter KI-Ablauf, Konsole mit allen Knöpfen, Einstellungen, Englisch und Französisch ohne deutsche Reste. Die Tests der Version 1.0.90 laufen weiter fehlerfrei.
+- **Nicht** gegen ein echtes Docker oder Podman, nicht in echtem Electron und nicht mit einem echten Modell getestet. Der Simulator bildet mein Verständnis der Docker-CLI nach: Abweichungen in echten Versionen (Podman, Windows-Pfade bei `docker cp`, `timeout`-Verhalten in manchen Images) sind möglich. Der Abbruch eines Befehls beendet den Docker-Aufruf und versucht, den Prozess in der Sandbox per `pkill` zu beenden; das hängt vom Image ab. Images ohne `tail` (z. B. „distroless“) lassen sich nicht als Sandbox starten. Der Android-Build lag nicht vor: `sandbox.js` (Oberfläche) und `i18n-lex-v91.js` müssen dort wie die anderen Skriptdateien eingebunden sein.
+
+## Geänderte Dateien
+`main.js`, `preload.js`, `package.json` (Version, `build.files`), `package-lock.json`, `sandbox.js` (neu), `renderer/index.html`, `renderer/styles.css`, `renderer/js/app.js`, `settingsgroups.js`, `sandbox.js` (neu), `i18n-lex-v91.js` (neu), `docs/HANDBUCH.md`, `UPDATE.md`.

@@ -28,6 +28,7 @@ const SLASH = { el: null, items: [], sel: 0 };
 function slashHide() { if (SLASH.el) SLASH.el.classList.add('hidden'); SLASH.items = []; }
 function slashItems(q) {
   const out = [];
+  if (S.chat && S.chat.incognito) return out;   // Inkognito: keine Vorlagen, kein Gedächtnis
   if (modOn('prompts')) for (const p of owList('prompts')) if (p.cmd && p.cmd.toLowerCase().startsWith(q)) out.push({ cmd: p.cmd, desc: p.name || '', text: owExpand(p.text) });
   if (modOn('memory') && 'merke'.startsWith(q)) out.push({ cmd: 'merke', desc: 'Text im Gedächtnis speichern', text: '/merke ' });
   return out;

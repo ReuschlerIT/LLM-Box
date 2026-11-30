@@ -61,7 +61,14 @@ function stNames(m) {
   return out;
 }
 const stIsMsg = (m) => m && typeof m === 'object' && !Array.isArray(m) && ST_ROLE[String(m.role || '').toLowerCase()] && (m.content !== undefined || m.text !== undefined);
-const stIsMsgArray = (a) => Array.isArray(a) && a.length > 0 && a.filter(stIsMsg).length >= Math.max(1, Math.ceil(a.length * 0.6));
+/* V91: Werkzeug- und Systemnachrichten zählen als „bekannte Rolle“. Sonst fiel ein Chat mit vielen Werkzeug-Aufrufen (über 40 % tool) unter die 60-%-Schwelle und wurde nie gefunden. */
+const ST_KNOWN = { ...ST_ROLE, tool: 'tool', function: 'tool', system: 'system', developer: 'system' };
+const stIsKnown = (m) => m && typeof m === 'object' && !Array.isArray(m) && ST_KNOWN[String(m.role || '').toLowerCase()] && (m.content !== undefined || m.text !== undefined || Array.isArray(m.toolCalls) || Array.isArray(m.tool_calls));
+const stIsMsgArray = (a) => Array.isArray(a) && a.length > 0 && a.some(stIsMsg) && a.filter(stIsKnown).length >= Math.max(1, Math.ceil(a.length * 0.6));
+/* Eine Chat-Datei der LLM Box selbst (…/chats/ID.json): Nachrichten mit id und ts, Rollen user/assistant/tool. Sie wird vollständig übernommen. */
+const stIsNative = (n) => n && typeof n === 'object' && !Array.isArray(n) && typeof n.id === 'string' && Array.isArray(n.messages) && n.messages.length > 0
+  && n.messages.filter((m) => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.ts === 'number' && ST_KNOWN[String(m.role || '').toLowerCase()]).length >= Math.ceil(n.messages.length * 0.8)
+  && n.messages.some((m) => m && (m.role === 'tool' || Array.isArray(m.toolCalls) || m.thinking !== undefined));
 
 function stTime(v) {
   const n = typeof v === 'string' && /^\d+(\.\d+)?$/.test(v) ? +v : v;
@@ -117,6 +124,7 @@ function stFindChats(root) {
     n = parseStr(n);
     if (!n || typeof n !== 'object' || d > 9 || seen.has(n)) return;
     seen.add(n);
+    if (!Array.isArray(n) && stIsNative(n)) { found.push({ native: true, chat: n }); return; }   // LLM-Box-Chat: vollständig übernehmen
     if (stIsMsgArray(n)) {
       const m = /([^.:/\\]+)$/.exec(String(key || ''));
       found.push({ messages: n, id: m ? m[1] : '', keyHint: String(key || '') });
@@ -134,6 +142,19 @@ function stFindChats(root) {
   const res = [];
   const keys = new Set();
   for (const f of found) {
+    if (f.native) {   // LLM-Box-Chat: alle Nachrichten unverändert (Werkzeug-Ergebnisse, Gedankengang, Statistik), nichts von den Chat-Einstellungen
+      const n = f.chat;
+      const msgs = n.messages.filter((m) => m && typeof m === 'object' && ST_KNOWN[String(m.role || '').toLowerCase()] && ST_KNOWN[String(m.role).toLowerCase()] !== 'system');
+      if (!msgs.length) continue;
+      const num = (v) => (typeof v === 'number' && v > 0 ? v : 0);
+      const created = num(n.created) || num(msgs[0].ts) || Date.now();
+      const updated = num(n.updated) || num(msgs[msgs.length - 1].ts) || created;
+      const importKey = 'llmbox:' + n.id + ':' + updated;
+      if (keys.has(importKey)) continue;
+      keys.add(importKey);
+      res.push({ title: String(n.title || '').trim() || 'Importierter Chat', created, updated, messages: msgs, importKey, native: true, model: typeof n.model === 'string' ? n.model : '', connectionId: typeof n.connectionId === 'string' ? n.connectionId : '', ctxStart: n.ctxStart });
+      continue;
+    }
     const meta = f.meta || metas.get(f.id) || null;
     const msgs = f.messages;
     const firstUser = msgs.find((m) => stIsMsg(m) && ST_ROLE[String(m.role).toLowerCase()] === 'user');
@@ -192,7 +213,7 @@ function openStrataImport() {
       cb.checked = !c.dup;
       cb.disabled = c.dup;
       c.cb = cb;
-      list.append(el('label', {}, cb, el('span', { text: c.title }), el('small', { text: (c.dup ? 'bereits importiert · ' : '') + `${c.messages.length} Nachr. · ${new Date(c.updated).toLocaleDateString('de-DE')}` })));
+      list.append(el('label', {}, cb, el('span', { text: c.title }), el('small', { text: (c.dup ? 'bereits importiert · ' : '') + `${c.messages.length} Nachr. · ${new Date(c.updated).toLocaleDateString('de-DE')}` }), c.native ? el('small', { text: ' · vollständig (mit Werkzeugen und Gedankengang)' }) : null));
     }
   };
   const pick = async () => {
@@ -218,8 +239,12 @@ function openStrataImport() {
     if (!chosen.length) return;
     const conn = activeConn();
     for (const c of chosen) {
-      const chat = { id: uid(), title: c.title, created: c.created, updated: c.updated, connectionId: conn.id, model: S.settings.model, messages: c.messages, source: 'strata', importKey: c.importKey };
-      const meta = { id: chat.id, title: chat.title, created: chat.created, updated: chat.updated, model: chat.model, tokens: 0, source: 'strata', importKey: c.importKey };
+      const src = c.native ? 'llmbox' : 'strata';
+      const keepConn = c.native && c.connectionId && S.settings.connections.some((x) => x.id === c.connectionId);
+      const chat = { id: uid(), title: c.title, created: c.created, updated: c.updated, connectionId: keepConn ? c.connectionId : conn.id, model: (c.native && c.model) || S.settings.model, messages: c.messages, source: src, importKey: c.importKey };
+      // Aus einer LLM-Box-Datei kommen bewusst NUR der Verlauf und der Kontext-Start. Freigaben (perm, z. B. „alle Befehle erlaubt“), Autonom-Modus, Dateizugriff, Unteragenten und Projekt gehören dem Zielgerät.
+      if (c.native && Number.isInteger(c.ctxStart) && c.ctxStart >= 0 && c.ctxStart <= c.messages.length) chat.ctxStart = c.ctxStart;
+      const meta = { id: chat.id, title: chat.title, created: chat.created, updated: chat.updated, model: chat.model, tokens: 0, source: src, importKey: c.importKey };
       await api.chats.save(chat, meta);
     }
     await loadChatList();

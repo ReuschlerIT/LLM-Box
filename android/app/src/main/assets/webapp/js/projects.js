@@ -69,7 +69,6 @@ async function projList() {
 
 async function projCreate(name) {
   const ws = S.settings.workspace;
-  if (!api.ws || typeof api.ws.mkdir !== 'function') throw new Error('Projekte sind auf diesem Geraet nicht verfuegbar.');
   const r = await api.ws.mkdir({ root: ws.path, name, readme: projTemplate(String(name).trim()) });
   if (!r || !r.ok) throw new Error((r && r.error) || 'Ordner konnte nicht angelegt werden');
   return r.name;
