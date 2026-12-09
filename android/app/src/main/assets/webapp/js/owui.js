@@ -230,7 +230,7 @@ const owWeb = () => {
 };
 function owWebMissing() {
   const w = owWeb();
-  if (w.provider === 'searxng' && !w.url) return 'Bei SearXNG fehlt die Adresse (z. B. http://192.0.2.1.20:8888).';
+  if (w.provider === 'searxng' && !w.url) return 'Bei SearXNG fehlt die Adresse (z. B. http://192.0.2.20:8888).';
   const p = owProv(w.provider);
   if (p && p.key && !w.keys[w.provider]) return 'Bei ' + p.key + ' fehlt der API-Schlüssel.';
   return '';
@@ -650,7 +650,7 @@ function tabWebSearch() {
     );
     const p = owProv(w.provider);
     if (p && p.key) wrap.append(frow(p.key + ' API-Schlüssel', 'Zu holen auf ' + p.url + '. Der Schlüssel wird wie die anderen Schlüssel dieser App lokal gespeichert.', bindText('web.keys.' + p.id, { type: 'password', placeholder: 'API-Schlüssel' })));
-    if (w.provider === 'searxng') wrap.append(frow('SearXNG-Adresse', 'Mit Port, z. B. http://192.0.2.1.20:8888. In der settings.yml des Servers muss unter „search: formats“ auch „json“ stehen.', bindText('web.url', { placeholder: 'http://localhost:8888' })));
+    if (w.provider === 'searxng') wrap.append(frow('SearXNG-Adresse', 'Mit Port, z. B. http://192.0.2.20:8888. In der settings.yml des Servers muss unter „search: formats“ auch „json“ stehen.', bindText('web.url', { placeholder: 'http://localhost:8888' })));
     if (w.provider === 'searxng') {
       const sx = owSearxCfg();
       const st = el('div', { class: 'fhint' });

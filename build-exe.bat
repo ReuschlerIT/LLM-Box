@@ -26,6 +26,14 @@ echo.
 
 call npm install
 if errorlevel 1 ( echo Installation fehlgeschlagen. & pause & exit /b 1 )
+rem V92: Engine (llama.cpp) mitliefern. Schlaegt das fehl (z. B. offline), wird ohne gebaut: Die App laedt sie dann selbst.
+set NEEDENG=1
+if exist "engine\engine.json" for /f "usebackq delims=" %%p in (`node -p "require('./engine/engine.json').platform||''"`) do if "%%p"=="win32" set NEEDENG=0
+if "%NEEDENG%"=="1" (
+  echo Lade die Engine llama.cpp zum Mitliefern ...
+  call npm run fetch-engine
+  if errorlevel 1 echo Hinweis: Engine nicht geladen. Die App laedt sie beim ersten Start von "Modelle" selbst.
+)
 call npm run dist
 if errorlevel 1 ( echo Build fehlgeschlagen. & pause & exit /b 1 )
 echo.

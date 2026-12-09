@@ -1,0 +1,9 @@
+Mitgelieferte Engine (llama.cpp / llama-server)
+
+Dieser Ordner wird beim Bauen in die App übernommen (package.json -> build.extraResources).
+Füllen mit:  npm run fetch-engine            (Standard: Vulkan, auf dem Mac Metal)
+             npm run fetch-engine -- --backend cpu
+build-exe.bat erledigt das automatisch.
+
+Ist der Ordner leer, lädt die LLM Box die passende Engine beim ersten Öffnen von „Modelle“ selbst
+(Windows: CPU, Vulkan oder CUDA je nach Grafikkarte). Quelle: https://github.com/ggml-org/llama.cpp (MIT).

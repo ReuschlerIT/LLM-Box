@@ -44,10 +44,12 @@
           <select id="sel-model" title="Modell"></select>
           <button id="btn-refresh" class="icon-btn" title="Modelle neu laden"></button>
           <button id="btn-agents" class="chip-btn agents-btn" title="Unteragenten: wer arbeitet woran"></button>
+          <button id="btn-engine" class="chip-btn server-btn engine-btn" title="Modelle & Engine: Modelle von Hugging Face laden und lokal starten"></button>
           <button id="btn-server" class="chip-btn server-btn" title="Server & Monitor: Modell starten, laden, überwachen"></button>
           <button id="btn-monitor" class="chip-btn server-btn" title="Monitor unter dem Workspace-Panel ein- oder ausblenden"></button>
         </div>
         <div class="topbar-right">
+          <button id="btn-console" class="icon-btn console-btn" title="KI-Console: alle Befehle der KI live ansehen und eingreifen (Strg+Umschalt+K)" aria-label="KI-Console"></button>
           <div id="ctx-meter" class="ctx-meter" title="Kontextfenster"><div class="bar"><i></i></div><span></span></div>
           <button id="btn-incog" class="icon-btn" title="Inkognito-Chat"></button>
           <button id="btn-handoff" class="icon-btn" title="Kontext leeren (Übergabe bleibt erhalten)"></button>
@@ -124,6 +126,9 @@
   <script src="js/i18n-lex-v89.js"></script>
   <script src="js/i18n-lex-v90.js"></script>
   <script src="js/i18n-lex-v91.js"></script>
+  <script src="js/i18n-lex-v92.js"></script>
+  <script src="js/i18n-lex-v93.js"></script>
+  <script src="js/i18n-lex-v94.js"></script>
   <!-- Sprachregeln und Systemprompt-Varianten fuer die KI (nutzen app.js und settings.js) -->
   <script src="js/i18n-prompts.js"></script>
   <script src="vendor/webdeps.js"></script>
@@ -162,8 +167,12 @@
   <script src="js/mcp.js"></script>
   <script src="js/promptsize.js"></script>
   <script src="js/sandbox.js"></script>
+  <!-- V92: eingebaute Engine (llama.cpp) und Modelle von Hugging Face -->
+  <script src="js/engine.js"></script>
   <script src="js/settingsgroups.js"></script>
   <script src="js/incognito.js"></script>
+  <!-- V94: KI-Console – alle Befehle der KI live, mit Eingriff -->
+  <script src="js/console.js"></script>
   <script src="js/app.js"></script>
   <script src="js/android-adapter.js"></script>
 </body>

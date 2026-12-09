@@ -1,8 +1,8 @@
 {
   "name": "llm-box",
   "productName": "LLM Box",
-  "version": "1.0.91",
-  "description": "Lokale Chat-Oberfläche für Ollama, LM Studio, llama.cpp und OpenAI-kompatible APIs",
+  "version": "1.0.94",
+  "description": "Lokale Chat-Oberfläche mit eingebauter Engine (llama.cpp) und Modellen von Hugging Face, dazu Ollama, LM Studio und OpenAI-kompatible APIs",
   "main": "main.js",
   "author": {
     "name": "Reuschler-IT",
@@ -12,6 +12,7 @@
   "scripts": {
     "start": "electron .",
     "hub": "node hub/hub.js",
+    "fetch-engine": "node tools/fetch-engine.js",
     "dist": "electron-builder --win nsis portable",
     "pack": "electron-builder --win dir",
     "dist:linux": "electron-builder --linux AppImage deb tar.gz",
@@ -35,6 +36,7 @@
       "mcp.js",
       "skillscripts.js",
       "sandbox.js",
+      "engine.js",
       "skill-scripts/**/*",
       "renderer/**/*",
       "build/icon.png",
@@ -46,6 +48,15 @@
       "!node_modules/pdfjs-dist/legacy/build/*.map",
       "!node_modules/pdfjs-dist/legacy/build/pdf.min.js",
       "!node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js"
+    ],
+    "extraResources": [
+      {
+        "from": "engine",
+        "to": "engine",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "extraMetadata": {
       "author": {

@@ -103,7 +103,7 @@ Object.assign(I18N_LEX, {
   "In „Modell starten“ eingetragen": ["Entered under “Start model”", "Renseigné sous « Démarrer le modèle »"],
   "Auf diesem Port gibt es keine Chat-Schnittstelle (/v1/models). Chatten wird so nicht gehen, wähle dafür einen anderen Treffer.": ["There is no chat interface on this port (/v1/models). Chatting will not work this way, choose another hit.", "Il n’y a pas d’interface de discussion sur ce port (/v1/models). La discussion ne fonctionnera pas ainsi, choisissez un autre résultat."],
   "Das ist der Modellserver selbst. „Modell laden“ per Fernsteuerung klappt am sichersten über die Strata-App (Treffer „Strata-App“), falls vorhanden.": ["This is the model server itself. Remote “Load model” works most reliably through the Strata app (hit “Strata app”), if available.", "C’est le serveur de modèles lui-même. Le « Charger le modèle » à distance fonctionne le plus sûrement via l’application Strata (résultat « Application Strata »), si elle existe."],
-  "Bitte eine IP-Adresse oder einen Rechnernamen eingeben (z. B. 192.0.2.1.50).": ["Please enter an IP address or a computer name (e.g. 192.0.2.1.50).", "Veuillez saisir une adresse IP ou un nom d’ordinateur (p. ex. 192.0.2.1.50)."],
+  "Bitte eine IP-Adresse oder einen Rechnernamen eingeben (z. B. 192.0.2.50).": ["Please enter an IP address or a computer name (e.g. 192.0.2.50).", "Veuillez saisir une adresse IP ou un nom d’ordinateur (p. ex. 192.0.2.50)."],
 });
 
 Object.assign(I18N_LEX, {

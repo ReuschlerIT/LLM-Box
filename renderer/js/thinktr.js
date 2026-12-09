@@ -41,7 +41,7 @@ async function trTranslate(m) {
   try {
     const parts = [];
     for (const chunk of trChunks(src)) {
-      const params = { ...S.settings.params, temperature: 0.2, maxTokens: Math.min(8192, Math.ceil(chunk.length / 1.8) + 300), presencePenalty: null, minP: null };
+      const params = { ...S.settings.params, temperature: 0.2, maxTokens: Math.min(8192, Math.ceil(chunk.length / 1.8) + 300), presencePenalty: null, minP: null, ownSampling: true };
       const run = LLM.streamChat({
         conn: activeConn(), model: currentModel(), system: TR_SYS,
         messages: [{ role: 'user', content: `<text>\n${chunk}\n</text>` }],

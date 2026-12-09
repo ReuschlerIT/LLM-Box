@@ -12,8 +12,10 @@ const MODULE_GROUPS = [
 // sel: Elemente, die bei „aus“ verschwinden. fx: reine Funktion (kein Element). def: Voreinstellung.
 const MODULES = [
   { id: 'agents', g: 'top', label: 'Unteragenten', desc: 'Knopf „Unteragenten“: wer arbeitet woran.', sel: ['#btn-agents'] },
+  { id: 'engine', g: 'top', label: 'Modelle & Engine', desc: 'Knopf „Modelle“: Modelle von Hugging Face laden und mit der eingebauten Engine (llama.cpp) lokal starten.', sel: ['#btn-engine'] },
   { id: 'server', g: 'top', label: 'Server & Monitor', desc: 'Knopf „Server“ zum Starten, Laden und Überwachen des Modell-Servers (Strata).', sel: ['#btn-server'] },
   { id: 'monitor', g: 'top', label: 'Monitor-Dock', desc: 'Knopf und Anzeige „Monitor“ unter dem Workspace-Panel.', sel: ['#btn-monitor', '.fp-dock'] },
+  { id: 'console', g: 'top', label: 'KI-Console', desc: 'Knopf „Console“: alle Befehle der KI (PowerShell, cmd, Sandbox) live ansehen und eingreifen (Eingabe, Stopp, Zeitlimit, Hinweis an die KI).', sel: ['#btn-console', '#kc-panel'] },
   { id: 'handoff', g: 'top', label: 'Kontext leeren / Übergabe', desc: 'Knopf oben rechts, der den Kontext leert und eine Übergabe mitnimmt.', sel: ['#btn-handoff'] },
   { id: 'export', g: 'top', label: 'Chat exportieren', desc: 'Knopf zum Speichern als JSON oder Markdown.', sel: ['#btn-export'] },
   { id: 'panel', g: 'top', label: 'Workspace-Panel', desc: 'Dateibaum rechts (blendet auch das Monitor-Dock aus).', sel: ['#btn-panel', '#filepanel'] },

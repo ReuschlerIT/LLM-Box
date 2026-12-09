@@ -391,10 +391,25 @@
     return { name: f.name, description: f.description || '', input_schema: f.parameters || f.input_schema || { type: 'object', properties: {} } };
   };
 
-  function buildOptions(conn, p) {
+  /* Qwen4 (z. B. qwen4-35b-a3b): eigene Sampling-Empfehlung je Denkmodus (Modellkarte, so auch in Strata hinterlegt)
+     und die Denkstufen off, low, high, xhigh. */
+  const isQwen4 = (model) => /qwen[-_ ]?4(?![\d.])/i.test(model || '');
+  const QWEN4_SAMPLING = {
+    thinking: { temperature: 1.0, topP: 0.95, topK: 20, minP: 0, presencePenalty: 0, repeatPenalty: 1 },
+    instruct: { temperature: 0.7, topP: 0.8, topK: 20, minP: 0, presencePenalty: 1.5, repeatPenalty: 1 },
+  };
+
+  function buildOptions(conn, p, model, thinkLevel) {
     const has = (v) => v !== null && v !== undefined && v !== '' && !Number.isNaN(v);
     // „Dem Server überlassen“: keine Sampling-Werte senden, der Server nimmt seine eigenen Standards (wie seine Weboberfläche)
     if (conn.samplingMode === 'server') p = { ...p, temperature: null, topP: null, topK: null, repeatPenalty: null, minP: null, presencePenalty: null, seed: null };
+    // „Automatisch“ (Standard): Qwen4 bekommt die Werte seiner Modellkarte für den gewählten Denkmodus. Eine niedrigere
+    // Temperatur der App (z. B. die Werkzeug-Temperatur bei Dateiarbeit) bleibt. Aufrufe mit eigenen Werten (ownSampling,
+    // z. B. die Übersetzung des Gedankengangs) und alle anderen Modelle senden die App-Werte.
+    else if ((conn.samplingMode || 'model') === 'model' && !p.ownSampling && isQwen4(model)) {
+      const card = QWEN4_SAMPLING[thinkLevel === 'off' ? 'instruct' : 'thinking'];
+      p = { ...p, ...card, temperature: has(p.temperature) ? Math.min(card.temperature, +p.temperature) : card.temperature };
+    }
     const stop = String(p.stop || '')
       .split('|')
       .map((s) => s.replace(/\\n/g, '\n'))
@@ -450,6 +465,7 @@
   const BUDGETS = { low: 2048, medium: 8192, high: 16384 };
   function applyThinkingAnthropic(conn, body, level, canThink) {
     if (!level || level === 'auto') return;
+    if (level === 'xhigh') level = 'high'; // „Maximal“ gibt es nur bei Qwen4
     if (level === 'off') { body.thinking = { type: 'disabled' }; return; }
     const mode = thinkModeOf(conn);
     if (mode === 'none' || !canThink) return;
@@ -466,6 +482,7 @@
   }
   function applyThinking(conn, body, level, model) {
     if (!level || level === 'auto') return;
+    if (level === 'xhigh' && !isQwen4(model)) level = 'high'; // „Maximal“ kennt nur Qwen4, andere Server lehnen das Wort ab
     if (conn.type === 'ollama') {
       if (/gpt-oss/i.test(model)) body.think = level === 'off' ? 'low' : level; // gpt-oss kennt nur Stufen
       else body.think = level !== 'off';
@@ -512,7 +529,7 @@
     const anth = isAnth(conn);
     const h = handlers || {};
     let wire = anth ? null : toWire(conn, system, messages);
-    const opts = buildOptions(conn, params || {});
+    const opts = buildOptions(conn, params || {}, model, thinkLevel);
     let body;
     if (anth) {
       const pm = +(params && params.maxTokens);

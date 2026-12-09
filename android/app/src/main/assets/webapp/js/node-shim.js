@@ -8,7 +8,7 @@
 
   // ── path (unterstützt '/' wie '\\' ; UNC \\host\share bleibt absolut) ─────
   // Wichtig für Netzwerkordner: die Desktop-Oberfläche und der Nutzer schreiben
-  // Windows-Pfade wie \\192.0.2.10\daten\MeinProjekt . Würde man Backslashes
+  // Windows-Pfade wie \\192.0.2.30\homes\MeinProjekt . Würde man Backslashes
   // nicht als Trenner erkennen, wäre so ein Pfad "relativ" und würde an den
   // Android-Standardordner angehängt - der Zugriff schlägt dann fehl.
   function isUnc(s) { return s.startsWith('//'); }

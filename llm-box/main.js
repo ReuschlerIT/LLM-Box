@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, screen, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, screen, Menu, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -10,6 +10,7 @@ const DOCS = require('./docs');
 const { McpManager } = require('./mcp');   // MCP-Client (V86)
 const SKILLS = require('./skillscripts');   // Skript-Ordner der Skills (V90)
 const { Sandboxes } = require('./sandbox');   // Sandbox (Container) für die KI (V91)
+const { Engine } = require('./engine');   // Eingebaute Engine llama.cpp + Hugging-Face-Downloads (V92)
 
 let win = null;
 const aborts = new Map();
@@ -1122,15 +1123,126 @@ function killTree(child) {
   } catch {}
 }
 
-async function runProc({ id, command, shellKind, cwd, timeoutSec, onData }) {
+/* ───────────────────────── V94: KI-Console ─────────────────────────
+   Jeder Befehl, den die KI startet (run_command, install_tool, Sandbox-exec), und jeder eigene Befehl aus der Console
+   meldet sich hier an. Die Oberfläche (renderer/js/console.js) sieht die Ausgabe live und kann eingreifen:
+   Eingabe an das Programm (stdin), Eingabe schließen (EOF), Zeitlimit verlängern, Stopp, Hinweis an die KI. */
+const CON_MAX_JOBS = 60;          // so viele Einträge (laufend + erledigt) hält die Console
+const CON_OUT_MAX = 300000;       // Zeichen Ausgabe je Eintrag (ältere werden vorne abgeschnitten)
+const conHub = {
+  jobs: new Map(),
+  keepInput: false,               // Eingabe (stdin) offen halten? Aus = wie bisher: Programme bekommen sofort „Eingabe zu Ende“
+  emit(m) { try { if (win && !win.isDestroyed()) win.webContents.send('console:event', m); } catch {} },
+  pub(j) {
+    return { id: j.id, kind: j.kind, shell: j.shell, source: j.source, command: j.command, cwd: j.cwd, start: j.start, end: j.end,
+      status: j.status, code: j.code, deadline: j.deadline, stdinOpen: !!(j.stdin && j.stdinOpen), canExtend: !!j.extend, notes: j.notes.slice(), out: j.out, cut: j.cut };
+  },
+  add(o) {
+    const j = { id: o.id, kind: o.kind || 'cmd', shell: o.shell || '', source: o.source || 'ai', command: String(o.command || ''), cwd: o.cwd || '', start: Date.now(), end: 0,
+      status: 'running', code: null, deadline: o.deadline || 0, stdin: o.stdin || null, stdinOpen: !!o.stdin, extend: o.extend || null, kill: o.kill || null,
+      notes: [], inputs: 0, extended: 0, out: '', cut: false };
+    if (j.stdin) {
+      j.stdin.on('error', () => { j.stdinOpen = false; });
+      j.stdin.on('close', () => { if (j.stdinOpen) { j.stdinOpen = false; conHub.emit({ type: 'update', job: conHub.pub(j) }); } });
+    }
+    this.jobs.set(j.id, j);
+    // Alte, erledigte Einträge verwerfen
+    if (this.jobs.size > CON_MAX_JOBS) for (const [k, v] of this.jobs) { if (this.jobs.size <= CON_MAX_JOBS) break; if (v.status !== 'running') this.jobs.delete(k); }
+    this.emit({ type: 'start', job: this.pub(j) });
+    return j;
+  },
+  data(id, text) {
+    const j = this.jobs.get(id); if (!j || !text) return;
+    j.out += text;
+    if (j.out.length > CON_OUT_MAX) { j.out = j.out.slice(j.out.length - Math.floor(CON_OUT_MAX * 0.8)); j.cut = true; }
+    this.emit({ type: 'data', id, text });
+  },
+  finish(id, status, code) {
+    const j = this.jobs.get(id); if (!j || j.status !== 'running') return;
+    j.status = status; j.code = code === undefined ? null : code; j.end = Date.now(); j.stdin = null; j.stdinOpen = false; j.kill = null; j.extend = null;
+    this.emit({ type: 'end', job: this.pub(j) });
+  },
+  // Was der Nutzer in der Console getan hat, als Anhang für das Ergebnis an die KI
+  report(id) {
+    const j = this.jobs.get(id); if (!j) return '';
+    const l = [];
+    if (j.inputs) l.push(`Der Nutzer hat über die Console ${j.inputs} Eingabe(n) an das Programm gesendet.`);
+    if (j.extended) l.push(`Der Nutzer hat das Zeitlimit um ${j.extended} s verlängert.`);
+    for (const n of j.notes) l.push('Hinweis des Nutzers: ' + n);
+    return l.length ? '\n--- Eingriff des Nutzers (KI-Console) ---\n' + l.join('\n') : '';
+  },
+};
+
+ipcMain.handle('console:list', () => ({ keepInput: conHub.keepInput, jobs: [...conHub.jobs.values()].map((j) => conHub.pub(j)) }));
+ipcMain.handle('console:keepInput', (_e, on) => { conHub.keepInput = !!on; return conHub.keepInput; });
+ipcMain.handle('console:input', (_e, { id, text, eol }) => {
+  const j = conHub.jobs.get(id);
+  if (!j || j.status !== 'running') return { ok: false, error: 'Der Befehl läuft nicht mehr.' };
+  if (!j.stdin || !j.stdinOpen) return { ok: false, error: 'Die Eingabe dieses Befehls ist geschlossen. Schalte „Eingabe offen halten“ ein, BEVOR die KI den Befehl startet.' };
+  const s = String(text ?? '') + (eol === false ? '' : (IS_WIN ? '\r\n' : '\n'));
+  try { j.stdin.write(s); } catch (er) { return { ok: false, error: er.message }; }
+  j.inputs++;
+  conHub.emit({ type: 'echo', id, text: String(text ?? '') });
+  return { ok: true };
+});
+ipcMain.handle('console:eof', (_e, { id }) => {
+  const j = conHub.jobs.get(id);
+  if (!j || !j.stdin || !j.stdinOpen) return { ok: false };
+  try { j.stdin.end(); } catch {}
+  j.stdinOpen = false;
+  conHub.emit({ type: 'update', job: conHub.pub(j) });
+  return { ok: true };
+});
+ipcMain.handle('console:kill', (_e, { id }) => {
+  const j = conHub.jobs.get(id);
+  const k = procs.get(id) || (j && j.kill);
+  if (!k) return { ok: false };
+  try { k(); } catch {}
+  return { ok: true };
+});
+ipcMain.handle('console:extend', (_e, { id, sec }) => {
+  const j = conHub.jobs.get(id);
+  if (!j || j.status !== 'running' || !j.extend) return { ok: false };
+  const s = Math.max(10, Math.min(24 * 3600, +sec || 60));
+  j.deadline = j.extend(s); j.extended += s;
+  conHub.emit({ type: 'update', job: conHub.pub(j) });
+  return { ok: true, deadline: j.deadline };
+});
+ipcMain.handle('console:note', (_e, { id, text }) => {
+  const j = conHub.jobs.get(id);
+  const t = String(text || '').trim().slice(0, 4000);
+  if (!j || !t) return { ok: false };
+  if (j.status !== 'running') return { ok: false, error: 'Der Befehl ist schon fertig. Schreibe den Hinweis in den Chat.' };
+  j.notes.push(t);
+  conHub.emit({ type: 'update', job: conHub.pub(j) });
+  return { ok: true };
+});
+ipcMain.handle('console:clear', () => { for (const [k, v] of conHub.jobs) if (v.status !== 'running') conHub.jobs.delete(k); return true; });
+// Eigener Befehl des Nutzers (läuft wie run_command im Workspace bzw. im Benutzerordner, Ergebnis nur in der Console)
+ipcMain.handle('console:run', async (_e, { root, command, shell: sh, timeout }) => {
+  const cmd = String(command || '').trim();
+  if (!cmd) return { ok: false, error: 'Befehl ist leer.' };
+  let cwd;
+  try { cwd = root ? inWorkspace(root, '') : app.getPath('home'); } catch { cwd = app.getPath('home'); }
+  const id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  runProc({ id, command: cmd, shellKind: sh === 'powershell' ? 'powershell' : 'cmd', cwd, timeoutSec: +timeout || 600, source: 'user' }).catch(() => {});
+  return { ok: true, id };
+});
+
+async function runProc({ id, command, shellKind, cwd, timeoutSec, onData, source, kind }) {
   const env = await execEnv();
+  const cid = id || ('p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));   // Console-Kennung (auch ohne Stopp-Kennung)
   return new Promise((resolve) => {
-    const opts = { cwd, env, windowsHide: true, detached: !IS_WIN, stdio: ['ignore', 'pipe', 'pipe'] };
+    // V94: stdin als Leitung, damit der Nutzer in der Console eingreifen kann. Ist „Eingabe offen halten“ aus, wird sie
+    // sofort geschlossen: Programme sehen dann wie bisher „Eingabe zu Ende“ und hängen nicht.
+    const opts = { cwd, env, windowsHide: true, detached: !IS_WIN, stdio: ['pipe', 'pipe', 'pipe'] };
+    const keep = conHub.keepInput;
     let child;
     try {
       if (IS_WIN && shellKind === 'powershell') {
         const ps = '[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference="SilentlyContinue"; ' + command;
-        child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], opts);
+        // Eingabe offen: ohne -NonInteractive, damit auch Read-Host und Bestätigungsfragen über die Console beantwortet werden können
+        child = spawn('powershell.exe', ['-NoProfile', ...(keep ? [] : ['-NonInteractive']), '-ExecutionPolicy', 'Bypass', '-Command', ps], opts);
       } else if (IS_WIN) {
         child = spawn('chcp 65001>nul & ' + command, { ...opts, shell: true });
       } else {
@@ -1139,6 +1251,7 @@ async function runProc({ id, command, shellKind, cwd, timeoutSec, onData }) {
     } catch (e) {
       return resolve({ ok: false, result: 'Start fehlgeschlagen: ' + e.message });
     }
+    if (child.stdin) { child.stdin.on('error', () => {}); if (!keep) { try { child.stdin.end(); } catch {} } }
     let out = '';
     let timedOut = false;
     let aborted = false;
@@ -1148,25 +1261,34 @@ async function runProc({ id, command, shellKind, cwd, timeoutSec, onData }) {
     let flushT = null;
     const flush = () => {
       if (flushT) { clearTimeout(flushT); flushT = null; }
-      if (pend && onData) { const t = pend; pend = ''; try { onData(t); } catch {} }
+      if (pend) { const t = pend; pend = ''; conHub.data(cid, t); if (onData) { try { onData(t); } catch {} } }
     };
     const dec = { o: new TextDecoder(), e: new TextDecoder() };
     const add = (k) => (b) => {
       const t = dec[k].decode(b, { stream: true });
       out += t;
       if (out.length > OUT_CAP * 6) out = out.slice(0, OUT_CAP * 2) + '\n[…]\n' + out.slice(out.length - OUT_CAP * 3);
-      if (onData) { pend += t; if (!flushT) flushT = setTimeout(flush, 80); }
+      pend += t; if (!flushT) flushT = setTimeout(flush, 80);
     };
     child.stdout.on('data', add('o'));
     child.stderr.on('data', add('e'));
-    const limit = Math.max(5, Math.min(3600, +timeoutSec || 120)) * 1000;
-    const timer = setTimeout(() => { timedOut = true; killTree(child); setTimeout(() => done(exitCode), 1200); }, limit);
+    let limit = Math.max(5, Math.min(3600, +timeoutSec || 120)) * 1000;
+    const t0 = Date.now();
+    const onTimeout = () => { timedOut = true; killTree(child); setTimeout(() => done(exitCode), 1200); };
+    let timer = setTimeout(onTimeout, limit);
+    // Zeitlimit verlängern (Console): neue Frist ab jetzt neu stellen
+    const extend = (sec) => { limit += sec * 1000; clearTimeout(timer); timer = setTimeout(onTimeout, Math.max(1000, t0 + limit - Date.now())); return t0 + limit; };
     let finished = false;
+    const killFn = () => { aborted = true; killTree(child); hardStop(); };
+    conHub.add({ id: cid, kind: kind || (shellKind === 'powershell' ? 'powershell' : IS_WIN ? 'cmd' : 'sh'), shell: shellKind, source: source || 'ai', command, cwd,
+      deadline: t0 + limit, stdin: keep ? child.stdin : null, extend, kill: killFn });
     child.on('error', (e) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       if (id) procs.delete(id);
+      conHub.data(cid, '\nStart fehlgeschlagen: ' + e.message + '\n');
+      conHub.finish(cid, 'error', null);
       resolve({ ok: false, result: 'Start fehlgeschlagen: ' + e.message });
     });
     // „close“ kommt erst, wenn ALLE Ausgabe-Leitungen zu sind. Startet das Programm einen Hintergrundprozess, der die
@@ -1178,6 +1300,7 @@ async function runProc({ id, command, shellKind, cwd, timeoutSec, onData }) {
       finished = true;
       clearTimeout(timer);
       try { child.stdout.destroy(); child.stderr.destroy(); } catch {}
+      try { if (child.stdin) child.stdin.destroy(); } catch {}
       flush();
       if (id) procs.delete(id);
       const body = trimOutput(out.replace(/\r\n/g, '\n').trim());
@@ -1185,13 +1308,15 @@ async function runProc({ id, command, shellKind, cwd, timeoutSec, onData }) {
       if (aborted) head = 'Vom Nutzer abgebrochen.';
       else if (timedOut) head = `Abgebrochen nach ${Math.round(limit / 1000)} s (Zeitlimit). Das Programm lief zu lange oder wartet auf eine Eingabe. Starte es nicht-interaktiv oder mit Optionen, die keine Rückfrage brauchen.`;
       else head = `Exit-Code: ${code}`;
-      resolve({ ok: !aborted && !timedOut && code === 0, result: head + (body ? '\n--- Ausgabe ---\n' + body : '\n(keine Ausgabe)') });
+      const rep = conHub.report(cid);
+      conHub.finish(cid, aborted ? 'aborted' : timedOut ? 'timeout' : code === 0 ? 'ok' : 'fail', code);
+      resolve({ ok: !aborted && !timedOut && code === 0, result: head + (body ? '\n--- Ausgabe ---\n' + body : '\n(keine Ausgabe)') + rep });
     };
     child.on('close', (code) => done(code));
     child.on('exit', (code) => { exitCode = code; setTimeout(() => done(code), 1500); });
     // Stopp / Zeitlimit: nicht auf „exit“/„close“ warten, falls ein Nachzügler die Leitungen offen hält
     const hardStop = () => setTimeout(() => done(exitCode), 1200);
-    if (id) procs.set(id, () => { aborted = true; killTree(child); hardStop(); });
+    if (id) procs.set(id, killFn);
   });
 }
 
@@ -1782,7 +1907,22 @@ sbxHandle('sbx:power', (o) => sbx().power(o.name, o.action));
 sbxHandle('sbx:update', (o) => sbx().update(o.name, o));
 sbxHandle('sbx:remove', (o) => sbx().remove(o.name, { source: o.source === 'ai' ? 'ai' : 'user' }));
 sbxHandle('sbx:removeAll', () => sbx().removeAll({ source: 'user' }));
-sbxHandle('sbx:exec', (o, e) => sbx().exec({ ...o, onData: liveSender(e, o.id) }));
+// V94: Sandbox-Befehle erscheinen auch in der KI-Console (Ansicht, Stopp, Hinweis an die KI; keine Eingabe, docker exec läuft ohne -i)
+sbxHandle('sbx:exec', async (o, e) => {
+  const cid = String(o.id || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)));
+  const live = liveSender(e, o.id);
+  conHub.add({ id: cid, kind: 'sandbox', shell: 'sh', source: o.source === 'user' ? 'user' : 'ai', command: String(o.command || ''), cwd: 'Sandbox ' + String(o.name || '') + ':' + (o.workdir || '/work'),
+    kill: () => { const k = procs.get(cid); if (k) k(); } });
+  let r;
+  try { r = await sbx().exec({ ...o, id: cid, onData: (s) => { conHub.data(cid, s); if (live) live(s); } }); }
+  catch (er) { conHub.finish(cid, 'error', null); throw er; }
+  const rep = conHub.report(cid);
+  const j = conHub.jobs.get(cid);
+  if (j && !j.out && r && r.result) conHub.data(cid, r.result + '\n');   // z. B. Ablehnung (Sandbox läuft nicht)
+  conHub.finish(cid, r && r.ok ? 'ok' : /abgebrochen\]/.test((r && r.result) || '') ? 'aborted' : 'fail', r ? r.code : null);
+  if (rep && r && typeof r.result === 'string') r.result += rep;
+  return r;
+});
 sbxHandle('sbx:put', (o) => sbx().put(o));
 sbxHandle('sbx:get', (o) => sbx().get(o));
 sbxHandle('sbx:copy', (o) => {
@@ -1888,10 +2028,54 @@ async function createWindow() {
     console.error('Laden fehlgeschlagen:', code, desc, url);
     showWin();
   });
-  win.webContents.on('render-process-gone', (_e, d) => {
-    console.error('Renderer beendet:', d && d.reason);
+  /* V93: Stürzt die Oberfläche ab oder hängt sie, blieb das Fenster grau. Unter Windows ist es rahmenlos (die Knöpfe zum
+     Schließen gehören zur Oberfläche), also half nur hartes Beenden. Jetzt: Neuladen nach einem Absturz, Rückfrage bei einem
+     Hänger, und der Grund steht in crash.log im Datenordner. Gespeicherte Chats bleiben erhalten, eine laufende Antwort endet. */
+  const crashLog = (line) => { try { fs.appendFileSync(path.join(dataDir(), 'crash.log'), `${new Date().toISOString()} ${line}\n`); } catch {} };
+  const crashText = () => {
+    let lang = 'de';
+    try { lang = JSON.parse(fs.readFileSync(path.join(dataDir(), 'settings.json'), 'utf8')).uiLang || 'de'; } catch {}
+    return ({
+      en: { title: 'LLM Box is not responding', message: 'The window is not responding.', detail: 'Reloading ends a running answer; saved chats are kept.', buttons: ['Wait', 'Reload', 'Quit'], again: 'The window crashed again.', againDetail: 'Reason: {r}. Details are in crash.log in the data folder.', againButtons: ['Reload', 'Quit'] },
+      fr: { title: 'LLM Box ne répond pas', message: 'La fenêtre ne répond plus.', detail: 'Recharger interrompt une réponse en cours ; les discussions enregistrées sont conservées.', buttons: ['Attendre', 'Recharger', 'Quitter'], again: 'La fenêtre s’est de nouveau arrêtée.', againDetail: 'Cause : {r}. Les détails se trouvent dans crash.log, dans le dossier de données.', againButtons: ['Recharger', 'Quitter'] },
+    })[lang] || { title: 'LLM Box reagiert nicht', message: 'Das Fenster reagiert nicht mehr.', detail: 'Neu laden beendet eine laufende Antwort; gespeicherte Chats bleiben erhalten.', buttons: ['Warten', 'Neu laden', 'Beenden'], again: 'Das Fenster ist erneut abgestürzt.', againDetail: 'Grund: {r}. Einzelheiten stehen in crash.log im Datenordner.', againButtons: ['Neu laden', 'Beenden'] };
+  };
+  const quitHard = () => { try { if (win && !win.isDestroyed()) win.destroy(); } catch {} app.quit(); };
+  let lastCrash = 0, userReload = false, askingHang = false;
+  win.webContents.on('render-process-gone', async (_e, d) => {
+    const reason = (d && d.reason) || 'unknown';
+    console.error('Renderer beendet:', reason);
+    crashLog(`Oberfläche beendet: ${reason} (exitCode ${d && d.exitCode})`);
     showWin();
+    if (reason === 'clean-exit' || !win || win.isDestroyed()) return;
+    if (userReload) { userReload = false; return; }          // „Neu laden“ im Hänger-Dialog lädt schon selbst
+    const now = Date.now();
+    if (now - lastCrash > 30000) {                             // erster Absturz: still neu laden
+      lastCrash = now;
+      setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 300);
+      return;
+    }
+    lastCrash = now;                                           // gleich wieder: nicht endlos neu laden, sondern fragen
+    const t = crashText();
+    const r = await dialog.showMessageBox(win, { type: 'error', title: t.title, message: t.again, detail: t.againDetail.replace('{r}', reason), buttons: t.againButtons, defaultId: 0, cancelId: 1, noLink: true });
+    if (r.response === 0) { if (win && !win.isDestroyed()) win.webContents.reload(); } else quitHard();
   });
+  win.webContents.on('unresponsive', async () => {
+    crashLog('Oberfläche reagiert nicht');
+    if (askingHang || !win || win.isDestroyed()) return;
+    askingHang = true;
+    const t = crashText();
+    const r = await dialog.showMessageBox(win, { type: 'warning', title: t.title, message: t.message, detail: t.detail, buttons: t.buttons, defaultId: 0, cancelId: 0, noLink: true });
+    askingHang = false;
+    if (!win || win.isDestroyed()) return;
+    if (r.response === 1) {
+      crashLog('Neu laden nach Hänger');
+      userReload = true;
+      try { win.webContents.forcefullyCrashRenderer(); } catch {}
+      win.webContents.reload();
+    } else if (r.response === 2) { crashLog('Beendet nach Hänger'); quitHard(); }
+  });
+  win.webContents.on('responsive', () => crashLog('Oberfläche reagiert wieder'));
   win.webContents.on('console-message', (_e, level, msg, line, src) => {
     if (level >= 2) console.error(`[Renderer] ${msg} (${src}:${line})`);
   });
@@ -2121,6 +2305,77 @@ ipcMain.handle('discover:scan', async (_e, o) => {
   found.sort((a, b) => (b.strataHost - a.strataHost) || (b.strataServer - a.strataServer) || (b.openai - a.openai) || a.port - b.port);
   return { ok: true, host: h, scanned: ports.length + more.size, found };
 });
+
+/* ───────────────────────── Eingebaute Engine (V92) ─────────────────────────
+   llama.cpp (llama-server) als eigener Prozess, Modelle von Hugging Face. Logik in engine.js.
+   Mitgelieferte Engine: Ordner „engine“ in den Ressourcen der gebauten App (extraResources) oder neben main.js
+   (Entwicklung). Das Hugging-Face-Token wird mit safeStorage (Windows: DPAPI) verschlüsselt gespeichert. */
+let ENG = null;
+const engSecret = {
+  enc: (s) => { try { if (safeStorage && safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(s).toString('base64'); } catch {} return 'plain:' + s; },
+  dec: (s) => {
+    if (typeof s !== 'string') return '';
+    if (s.startsWith('enc:')) { try { return safeStorage.decryptString(Buffer.from(s.slice(4), 'base64')); } catch { return ''; } }
+    return s.startsWith('plain:') ? s.slice(6) : s;
+  },
+};
+function eng() {
+  if (!ENG) {
+    ENG = new Engine({
+      dataDir: dataDir(),
+      bundledDirs: [process.resourcesPath && path.join(process.resourcesPath, 'engine'), path.join(__dirname, 'engine')].filter(Boolean),
+      emit: (m) => { try { if (win && !win.isDestroyed()) win.webContents.send('engine:event', m); } catch {} },
+      secret: engSecret,
+    });
+  }
+  return ENG;
+}
+const engHandle = (name, fn) => ipcMain.handle(name, async (_e, o) => { try { return await fn(o || {}); } catch (err) { return { ok: false, error: err.message || String(err) }; } });
+engHandle('engine:status', (o) => eng().status(o));
+engHandle('engine:setCfg', (o) => ({ ok: true, cfg: eng().setCfg(o) }));
+engHandle('engine:checkUpdate', () => eng().checkUpdate());
+engHandle('engine:install', (o) => eng().installEngine(o));
+engHandle('engine:remove', () => eng().removeEngine());
+engHandle('engine:cancel', (o) => eng().cancel(o.id));
+engHandle('engine:clearJobs', () => eng().clearJobs());
+engHandle('engine:dismissJob', (o) => eng().dismissJob(o.id));
+engHandle('engine:addEngine', async (o) => {
+  const isDir = o.type === 'dir';
+  const r = await dialog.showOpenDialog(win, isDir
+    ? { title: 'Ordner der Engine wählen (llama.cpp-Build oder Strata)', properties: ['openDirectory'] }
+    : { title: 'Programm der Engine wählen (llama-server, strata …)', properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Programme', extensions: ['exe', 'cmd', 'bat'] }, { name: 'Alle Dateien', extensions: ['*'] }] : [] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  return eng().addEngine(r.filePaths[0]);
+});
+engHandle('engine:saveEngine', (o) => eng().saveEngine(o));
+engHandle('engine:selectEngine', (o) => eng().selectEngine(o.id));
+engHandle('engine:delEngine', (o) => eng().delEngine(o.id));
+engHandle('engine:testEngine', async (o) => { const r = await eng().testEngine(o.id); eng().emit({ type: 'status' }); return r; });
+engHandle('engine:hfSearch', (o) => eng().hfSearch(o));
+engHandle('engine:hfFiles', (o) => eng().hfFiles(o.repo));
+engHandle('engine:hfDownload', (o) => eng().hfDownload(o));
+engHandle('engine:models', () => eng().listModels());
+engHandle('engine:deleteModel', (o) => eng().deleteModel(o.file));
+engHandle('engine:start', (o) => eng().start(o));
+engHandle('engine:stop', () => eng().stop());
+engHandle('engine:log', () => eng().log());
+engHandle('engine:addFile', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'GGUF-Modelldatei wählen', properties: ['openFile'], filters: [{ name: 'GGUF-Modell', extensions: ['gguf'] }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  return eng().addFile(r.filePaths[0]);
+});
+engHandle('engine:pickModelsDir', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Ordner für Modelle wählen', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  return { ok: true, cfg: eng().setCfg({ modelsDir: r.filePaths[0] }) };
+});
+engHandle('engine:openDir', async (o) => {
+  const d = o.which === 'engine' ? path.join(dataDir(), 'engine') : eng().modelsDir();
+  fs.mkdirSync(d, { recursive: true });
+  const e = await shell.openPath(d);
+  return e ? { ok: false, error: e } : { ok: true };
+});
+app.on('before-quit', () => { if (ENG) ENG.stopSync(); });
 
 if (gotLock) app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

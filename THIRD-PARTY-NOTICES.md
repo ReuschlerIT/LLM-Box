@@ -15,6 +15,8 @@ LLM Box selbst steht unter der **MIT-Lizenz** (siehe [`LICENSE`](LICENSE)). Die 
 | pdf.js (`pdfjs-dist`) | 3.11.174 | Apache-2.0 | https://github.com/mozilla/pdf.js | Text aus PDF-Dateien lesen |
 | Electron | 33.x | MIT | https://github.com/electron/electron | Laufzeit der Desktop-App (enthält Chromium und Node.js mit eigenen Lizenzen; die fertigen Programmdateien bringen `LICENSES.chromium.html` mit) |
 | electron-builder | 25.1.8 | MIT | https://github.com/electron-userland/electron-builder | nur zum Bauen der Programmdatei, nicht Teil der App |
+| llama.cpp / ggml (ab 1.0.92) | Build laut `engine/engine.json` (z. B. b12948) | MIT | https://github.com/ggml-org/llama.cpp | Eingebaute Engine (`llama-server` und ggml-Bibliotheken, unverändert aus den offiziellen Releases). Liegt mitgeliefert unter `resources/engine/` oder wird von der App aus den offiziellen GitHub-Releases nach `<Datenordner>/engine/` geladen |
+| NVIDIA CUDA Runtime (nur Variante „CUDA“) | wie im Release | NVIDIA CUDA Toolkit EULA (weitergebbare Laufzeitbibliotheken) | https://docs.nvidia.com/cuda/eula/ | Wird **nicht** mitgeliefert, sondern nur bei Wahl von CUDA vom offiziellen llama.cpp-Release (`cudart-llama-…`) geladen |
 
 Die Android-Fassung (liegt nicht in diesem Ordner) nutzt zusätzlich **jsQR** (Apache-2.0, https://github.com/cozmo/jsQR) zum Lesen von QR-Codes.
 
@@ -24,7 +26,7 @@ Weitere, indirekte Abhängigkeiten dieser Pakete stehen mit Version in `package-
 
 ## 2. Urheber und Lizenztexte
 
-### MIT-Lizenz (marked, qrcode-generator, fast-xml-parser, JSZip, Electron, electron-builder)
+### MIT-Lizenz (marked, qrcode-generator, fast-xml-parser, JSZip, Electron, electron-builder, llama.cpp)
 
 Copyright (c) 2018-2026 MarkedJS · Copyright (c) 2011-2018 Christopher Jeffrey (marked)
 Copyright (c) 2009 Kazuhiko Arase (qrcode-generator)
@@ -32,6 +34,7 @@ Copyright (c) 2017 Amit Kumar Gupta (fast-xml-parser)
 Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso (JSZip)
 Copyright (c) Electron contributors / GitHub Inc. (Electron)
 Copyright (c) 2015 Loopline Systems (electron-builder)
+Copyright (c) 2023-2026 The ggml authors (llama.cpp, ggml)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -93,8 +96,9 @@ Diese Projekte werden **nicht mitgeliefert**. Die App spricht sie nur über ihre
 | Projekt | Lizenz laut Projekt | Bezug |
 |---|---|---|
 | Strata, https://github.com/Niko1221/Strata | MIT | Lokaler Modell-Server; LLM Box ersetzt seine Chat-Oberfläche, bedient seine API und seinen Monitor und steuert ihn über „strata launch“ |
-| llama.cpp, https://github.com/ggml-org/llama.cpp | MIT | Kompatible OpenAI-Schnittstelle (`/v1`, `/slots`) |
-| Ollama, https://github.com/ollama/ollama | MIT | Native Schnittstelle (`/api/chat`, `/api/tags`) |
+| llama.cpp, https://github.com/ggml-org/llama.cpp | MIT | Kompatible OpenAI-Schnittstelle (`/v1`, `/slots`); ab 1.0.92 zusätzlich als eingebaute Engine genutzt (siehe Abschnitt 1) |
+| Ollama, https://github.com/ollama/ollama | MIT | Native Schnittstelle (`/api/chat`, `/api/tags`); ab 1.0.92 liest „Modelle“ die von Ollama geladenen GGUF-Dateien (nur lesend) |
+| Hugging Face Hub, https://huggingface.co | Dienst des Anbieters; jedes Modell mit **eigener Lizenz** | Suche und Download von GGUF-Modellen (ab 1.0.92). Modelle werden nicht mitgeliefert; für ihre Nutzung gilt die Lizenz auf der jeweiligen Modellkarte |
 | LM Studio, https://lmstudio.ai | proprietär | Kompatible OpenAI-Schnittstelle |
 | SearXNG, https://github.com/searxng/searxng | AGPL-3.0 | Optionale Websuche über einen **selbst betriebenen** Server per HTTP (JSON). Kein SearXNG-Code in LLM Box |
 | Tavily (https://tavily.com), Serper (https://serper.dev), Brave Search API (https://brave.com/search/api/), Exa (https://exa.ai), DuckDuckGo (https://duckduckgo.com), Wikipedia/Wikimedia (https://www.wikipedia.org) | Dienste der Anbieter | Websuche ohne eigenen Server, mit eigenem Konto bzw. Schlüssel. Es gelten die Nutzungsbedingungen der Anbieter; Wikipedia-Inhalte stehen unter CC BY-SA |

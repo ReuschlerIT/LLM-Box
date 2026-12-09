@@ -448,8 +448,8 @@ function tabConnections() {
       imgSel.value = conn.imageOutput || 'auto';
       imgSel.addEventListener('change', () => { conn.imageOutput = imgSel.value; changed(); });
 
-      const sampSel = el('select', {}, [['app', 'Von der App senden (Temperatur, Top-P, Top-K, Penalty … aus „Modell & Parameter“)'], ['server', 'Dem Server überlassen (nichts davon senden)']].map(([v, l]) => el('option', { value: v, text: l })));
-      sampSel.value = conn.samplingMode || 'app';
+      const sampSel = el('select', {}, [['model', 'Automatisch (Qwen4: Empfehlung je Denkmodus, sonst Werte der App)'], ['app', 'Von der App senden (Temperatur, Top-P, Top-K, Penalty … aus „Modell & Parameter“)'], ['server', 'Dem Server überlassen (nichts davon senden)']].map(([v, l]) => el('option', { value: v, text: l })));
+      sampSel.value = conn.samplingMode || 'model';
       sampSel.addEventListener('change', () => { conn.samplingMode = sampSel.value; changed(); });
 
       const cacheIn = el('input', { type: 'checkbox' });

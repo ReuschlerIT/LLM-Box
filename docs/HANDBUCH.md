@@ -6,9 +6,39 @@ Schlanke Windows-App für lokale und entfernte KI-Modelle: Chat, alle Parameter,
 
 1. Node.js (LTS) von https://nodejs.org installieren.
 2. `start.bat` doppelklicken. Beim ersten Start werden die Abhängigkeiten geladen.
-3. Ollama (oder LM Studio usw.) starten. LLM Box erkennt die Modelle automatisch.
+3. Entweder in der LLM Box über **„Modelle“** ein Modell von Hugging Face laden und starten (eingebaute Engine, ab 1.0.92), oder Ollama (oder LM Studio usw.) starten. LLM Box erkennt die Modelle automatisch.
 
-Eigene EXE bauen: `build-exe.bat`. Ergebnis im Ordner `dist` (Installer und portable Version).
+Eigene EXE bauen: `build-exe.bat`. Ergebnis im Ordner `dist` (Installer und portable Version). Das Skript legt die Engine (llama.cpp, Variante Vulkan) mit in die EXE.
+
+## Modelle von Hugging Face (eingebaute Engine)
+
+Die LLM Box enthält ab Version 1.0.92 eine eigene Engine: **llama.cpp**. Dieselbe Engine (ggml) steckt in Ollama, LM Studio und vielen anderen lokalen Modell-Servern. Die LLM Box startet deren Server `llama-server` als eigenen Prozess. Er bietet eine OpenAI-kompatible Schnittstelle, die die App wie jede andere Verbindung anspricht.
+
+**So geht es**
+
+1. Oben auf **„Modelle“** klicken.
+2. Beim ersten Mal unter **„Engine“** auf **„Engine laden und einrichten“** klicken, falls sie nicht schon mitgeliefert ist. Die App erkennt die Grafikkarte und lädt den passenden offiziellen Build von github.com/ggml-org/llama.cpp: **CUDA** bei NVIDIA (mit CUDA-Laufzeit, rund 600 MB), **Vulkan** bei AMD/Intel (rund 36 MB), **Metal** auf dem Mac, sonst **CPU**. Die Datei wird per SHA-256 geprüft. „Variante“ legt die Wahl selbst fest. Startet die Engine nicht, ist Vulkan oder CPU der Rückfall.
+3. Unter **„Hugging Face“** suchen, z. B. `qwen3`, `gemma`, `llama`, `mistral`, `phi`. Gesucht wird nach Modellen im Format **GGUF**. Auch ein Name wie `Qwen/Qwen3-8B` oder ein Link zu huggingface.co geht. Liegt das Original nur als safetensors vor, zeigt die App die GGUF-Fassungen anderer Anbieter (unsloth, bartowski, lmstudio-community …).
+4. Eine **Quantisierung** wählen. Q4_K_M ist meist der beste Kompromiss. Neben jeder Datei steht, ob sie voraussichtlich in die Grafikkarte passt, GPU und Arbeitsspeicher braucht (langsamer) oder zu groß ist. Das ist eine grobe Schätzung: Dateigröße plus etwa 15 % für den Kontext.
+5. **„Laden“**. Der Download läuft im Hintergrund weiter, auch bei geschlossenem Fenster. Er wird per SHA-256 geprüft und setzt nach einem Abbruch fort. Geteilte Modelle (`-00001-of-00003.gguf`) werden vollständig geladen. Hat das Modell einen Bild-Projektor (`mmproj`), kann er mitgeladen werden: Dann versteht das Modell Bilder.
+6. **„Starten“**. Sobald das Modell bereit ist, legt die App die Verbindung **„Eingebaute Engine (llama.cpp)“** an, macht sie aktiv und wählt das Modell. Sofort losschreiben.
+
+**Meine Modelle** zeigt alle Modelle im Modellordner (Standard: `%APPDATA%\LLM Box\models`, änderbar). Dazu kommen Modelle, die bereits mit **Ollama** oder **LM Studio** geladen wurden. Sie werden nur gelesen, nicht kopiert. Einzelne `.gguf`-Dateien lassen sich über „GGUF-Datei hinzufügen …“ eintragen. Gelöscht wird nur im eigenen Modellordner.
+
+**Einstellungen** (im Fenster „Modelle“): Kontext, GPU-Schichten (-1 = alles auf die GPU, 0 = nur CPU), parallele Anfragen, Port (Standard 8090, bei Belegung der nächste freie), Flash Attention, weitere Startoptionen von `llama-server`, Freigabe im Netzwerk mit API-Schlüssel, automatischer Start des letzten Modells beim Programmstart, Hugging-Face-Token für zugangsbeschränkte Modelle (verschlüsselt gespeichert, nur an huggingface.co gesendet).
+
+**Wenn etwas nicht klappt:** Das Fenster **„Protokoll“** zeigt die Ausgabe der Engine. Häufige Ursachen nennt die App selbst: zu wenig Speicher (kleinere Quantisierung, weniger Kontext oder GPU-Schichten), unbekannte Architektur (Engine aktualisieren), fehlende Treiber-Bibliothek (Variante Vulkan oder CPU wählen). Beim Beenden der LLM Box wird die Engine mit beendet.
+
+**Downloads oben in der Liste:** Das **X** nimmt eine Karte nur aus der Liste, die Datei bleibt. Der **Papierkorb** auf der Karte eines fertigen Downloads löscht das Modell (mit Rückfrage), genauso wie der Papierkorb unter „Meine Modelle“.
+
+**Eigene Engines** (Seite „Engine“ → „Engines“): Gestartet wird mit der dort gewählten Engine. Neben dem offiziellen llama.cpp lassen sich eintragen:
+- **Ein anderer llama-server**, zum Beispiel ein eigener Build oder eine Sonderversion: „Engine-Ordner hinzufügen …“ und den Ordner wählen, in dem `llama-server.exe` liegt (auch in Unterordnern wie `build\bin\Release`).
+- **Strata:** den Strata-Ordner wählen (Quellcode-Ordner mit `terminal\bin\strata.cmd` oder die installierte `strata`-Datei). Die App nutzt `strata launch --model-path … --no-tui` und beendet mit `strata launch --stop`. Strata startet nur seine eigenen Modellfamilien (z. B. Qwen3.8-Flash-Next, Qwen3.6-35B-A3B, Inkling 2 Mini, Hy4-Flash). Andere Modelle mit „llama.cpp (offiziell)“ starten.
+- **Ein beliebiges Programm** mit OpenAI-kompatibler Schnittstelle: „Programmdatei hinzufügen …“, dann unter „Bearbeiten“ die Startargumente mit Platzhaltern eintragen (`{model}`, `{port}`, `{ctx}`, `{ngl}`, `{host}`, `{access}`, `{parallel}`, `{alias}`, `{apikey}`, `{mmproj}`). Ein leerer Platzhalter entfällt samt der Option davor.
+
+„Testen“ ruft das Programm mit `--version` auf. Der Papierkorb bei einer eigenen Engine entfernt nur den Eintrag, nicht die Dateien.
+
+**Lizenzen:** llama.cpp steht unter der MIT-Lizenz. Jedes Modell auf Hugging Face hat seine eigene Lizenz (Modellkarte). Manche, etwa Llama oder Gemma, verlangen eine Zustimmung auf huggingface.co und ein Token.
 
 ## Verbindungen
 
@@ -66,7 +96,9 @@ Im Eingabefeld: **Denken: Auto / Aus / Schnell / Normal / Hoch**. Bei Ollama wir
 
 ## Dateien
 
-- Dateien/Ordner per Drag & Drop, Büroklammer oder Ordner-Button anhängen. Bilder auch per Strg+V (für Vision-Modelle).
+- Dateien/Ordner per Drag & Drop, Büroklammer oder Ordner-Button anhängen. Bilder auch per Strg+V (für Vision-Modelle). **Sehr lange Texte** (ab 1500 Zeichen, einstellbar unter Einstellungen → Darstellung → „Lange Texte als Karte einfügen“), die du mit Strg+V einfügst, erscheinen als Karte „Eingefügt“ über dem Eingabefeld. Ein Klick zeigt den ganzen Text, der Stift öffnet ihn zum Bearbeiten (oder holt ihn ins Eingabefeld zurück), das Kreuz entfernt ihn. Die KI erhält den vollständigen Text wie einen Textanhang.
+- **Chat-Menü (Knopf mit den drei Punkten oben rechts, Rechtsklick auf einen Chat in der Seitenleiste):** **Teilen** (als Text oder Markdown kopieren, per E-Mail senden), **Herunterladen** (JSON, Klartext `.txt`, Markdown `.md`, PDF-Dokument `.pdf`), Umbenennen, bei aktiver Chat-Ordnung Anheften, Tags und Archivieren, Löschen. An jeder Nachricht gibt es außerdem einen Knopf **Teilen** für nur diese Nachricht. Bei der E-Mail passen nur etwa 1400 Zeichen in den Entwurf; ist der Text länger, liegt er vollständig in der Zwischenablage.
+- **Gedankengänge als eigenes Dropdown:** Einstellungen → Darstellung → „Gedankengänge anzeigen“. „Im Chat“ ist das bisherige Verhalten. „Als eigenes Dropdown“ sammelt alle Gedankengänge des Chats in einem einklappbaren Feld, nummeriert und mit Modell und Uhrzeit; ein Klick auf die Zeile springt zur Antwort. Position: über dem Eingabefeld, oben im Chatfenster, links, rechts oder frei schwebend (verschiebbar an der Kopfzeile, Größe änderbar an der Ecke). Die Position ändert auch der Knopf im Dropdown selbst. Links und Rechts brauchen ein Fenster ab etwa 760 Pixel Breite. Bei langen Chats stehen die ältesten Gedankengänge hinter „Ältere Gedankengänge laden“.
 - Workspace-Panel rechts: Projektordner wählen, Datei anklicken = anhängen, `+` an einem Ordner = ganzen Ordner anhängen.
 - **KI-Dateizugriff** (Schalter unter dem Eingabefeld): Die KI kann im Workspace Dateien auflisten, lesen, durchsuchen und schreiben (Tool Calling, z. B. llama3.1, qwen2.5, mistral-nemo). Jede Anfrage der KI erscheint als Karte im Chat mit „Genehmigen“, „Immer in diesem Chat erlauben“ und „Ablehnen“. Standard: Lesen läuft automatisch, Schreiben wird bestätigt (einstellbar). Nach 25 Werkzeug-Schritten hält die KI sichtbar an und du kannst mit „Weitermachen“ fortfahren. Antwortet das Modell nach einem Werkzeug-Ergebnis leer, fasst die App einmal automatisch nach. Hilft das nicht, erscheint ein Fehler mit „Erneut versuchen“ bzw. ein Hinweis mit „Weitermachen“. Zugriff außerhalb des Workspace ist gesperrt.
 - Codeblöcke in Antworten lassen sich mit einem Klick als Datei speichern.
@@ -291,6 +323,28 @@ Das Einstellungsmenü ist in der Reihenfolge der Einrichtung gegliedert: **Einri
 - **Prompts:** Vorlagen mit Befehl, die du im Eingabefeld mit „/“ einfügst (Pfeiltasten und Enter wählen aus). Platzhalter: `{{datum}}`, `{{uhrzeit}}`, `{{wochentag}}`.
 - **Assistenten:** eigene Rollen mit Systemprompt, optional festem Modell und eigener Temperatur (wie „Modelle“ bei Open WebUI). Auswahl pro Chat über den Knopf „Assistent“ im Eingabefeld.
 
+## Skills (Arbeitsanleitungen für die KI)
+
+Skills sind kurze Anleitungen für wiederkehrende Aufgaben (Git, Python, Word/Excel/PowerPoint/PDF, Strata, Modellserver, Sicherheit …). Die KI lädt eine Anleitung nur, wenn sie zur Aufgabe passt. Skills gelten, wenn der Dateizugriff an ist (oder unter **Einstellungen → Skills** „Skills auch im normalen Chat“ eingeschaltet ist).
+
+- **Mitgeliefert** sind 32 Skills (4 Standard-Skills und 28 Bibliotheks-Skills) in Deutsch, Englisch und Französisch. Sie folgen der Sprache der Oberfläche, solange du sie nicht bearbeitest. Die Texte liegen auch als `SKILL.md` unter `docs/skills/`.
+- **Skill-Modus „Suche“ (Standard):** Im Prompt steht nur ein Absatz („es gibt eine Skill-Bibliothek, durchsuche sie“), nie die Skills selbst. Die KI ruft `skill_search` mit Stichwörtern auf, bekommt passende Namen mit einer Zeile und lädt die Anleitung mit `use_skill`. Gesucht wird in Name und Beschreibung (in allen drei Sprachen) und im Text. Der Prompt bleibt gleich klein, egal ob 4 oder 400 Skills vorhanden sind (rund 360 Token statt rund 780 im Listenmodus bei 15 Skills).
+- **Skill-Modus „Liste im Prompt“:** wie bis Version 1.0.89: Name und eine Zeile je Skill im Prompt, höchstens 15.
+- **Auswahl und Löschen:** Jede Zeile hat ein Auswahlfeld. „Alle auswählen“ wählt alle sichtbaren, das Feld „Skills filtern …“ grenzt die Liste ein. Darunter: „Auswahl einschalten/ausschalten“, „Ausgewählte löschen (n)“ und „Alle löschen“, jeweils mit Rückfrage. Gelöschte Standard-Skills kommen bei Updates nicht von selbst zurück; „Standard-Skills wiederherstellen“ holt sie zurück. Eigene und importierte Skills lassen sich nach dem Löschen nicht wiederherstellen (vorher mit „Exportieren“ sichern).
+- **Skripte:** Einige Skills (Dateien lesen, Word, Excel, PowerPoint, PDF, Strata-Gedächtnis, Strata-JSON) nutzen Python-Skripte. Die LLM Box kopiert sie beim Start in ihren Datenordner (`skill-scripts`, Pfad und Knopf „Ordner öffnen“ unter Einstellungen → Skills) und setzt beim Laden eines Skills den vollen Pfad ein. Die nötigen Python-Pakete stehen im Abschnitt „Voraussetzungen“ des jeweiligen Skills. Eigene Änderungen im Ordner werden bei einem Update überschrieben.
+- **Prompt-Aufschlüsselung:** Ein Klick auf den Kontext-Zähler oben rechts zeigt, woraus der Prompt der nächsten Anfrage besteht (Systemprompt, Werkzeuge, Skill-Hinweis, Gedächtnis, Projektanweisungen, Verlauf, Eingabe), geschätzt in Token. Das hilft, wenn der Kontext schon vor der ersten Frage voll ist: Meist sind es MCP-Werkzeuge, Projektanweisungen, ein großes Gedächtnis oder ein langer Verlauf, nicht die Skills.
+
+## Sandbox (Testumgebung für die KI)
+
+Die KI kann für Tests und Installationen einen **Container** (Docker oder Podman) anlegen, statt deinen Rechner zu verändern. Du siehst alles in einer **Konsole** und kannst jederzeit eingreifen. Voraussetzung: Docker (Desktop) oder Podman ist installiert und läuft; unter **Einstellungen → Sandbox** zeigt „Status“, ob es erkannt wurde. Ohne Docker/Podman gibt es das Werkzeug nicht und es kostet keinen Prompt-Platz (mit Docker rund 570 Token).
+
+- **Was die KI kann:** anlegen (Image z. B. `ubuntu:24.04`, Grenzen für Speicher und CPU, Netzwerk an/aus, lokale Ports), Befehle ausführen (Arbeitsordner `/work`), Dateien in der Sandbox schreiben und lesen, Dateien zwischen Workspace und Sandbox kopieren, Grenzen ändern, herunter- und hochfahren, löschen. Alles über ein Werkzeug `sandbox`; es gilt nur mit Dateizugriff und „Befehle ausführen“.
+- **Konsole:** Das Chip **„Sandbox“** neben dem Dateizugriff-Knopf öffnet die schwebende Konsole (öffnet sich auch von selbst, wenn die KI eine Sandbox anlegt). Sie zeigt Befehle der KI (`[KI]`), eigene Befehle (`[Du]`), Ausgabe und Systemmeldungen. Es ist eine Anzeige mit Eingabezeile, keine echte Shell: Befehle laufen nicht interaktiv. Für eine echte Shell kopiert „Shell-Befehl kopieren“ den Befehl `docker exec -it …` für dein Terminal.
+- **Eingreifen:** *Stopp* bricht den laufenden Befehl ab (die KI erfährt es). *Übernehmen* sperrt die KI aus dieser Sandbox, bis du sie zurückgibst. *Behalten* nimmt sie vom automatischen Löschen aus und verbietet der KI das Löschen. *Herunterfahren/Hochfahren* (Dateien bleiben erhalten), *Löschen*, *Leeren* und die Eingabezeile für eigene Befehle.
+- **Freigabe:** Standard ist „Nur Anlegen und Dateien kopieren“. Das Anlegen und jedes Kopieren zwischen Workspace und Sandbox fragt nach; Befehle IN der Sandbox laufen isoliert ohne Nachfrage. Wählbar: „Jede Aktion“ oder „Nie fragen“. Im autonomen Modus und bei „Alle Befehle erlaubt“ wird nie gefragt.
+- **Automatisch löschen:** nach einstellbarer Zeit ohne Nutzung (Standard 30 Minuten, 0 = nie), beim Beenden der App (außer behaltene), und wenn du den zugehörigen Chat löschst. Die Konsole zeigt die Restzeit. Gelöschte Sandboxes lassen ihre letzte Ausgabe lesbar. „Alle Sandboxes löschen“ in den Einstellungen räumt alles auf, auch Reste aus früheren Sitzungen (nur Container, die die LLM Box selbst angelegt hat).
+- **Sicherheit:** Es werden nur Container mit dem Namen `llmbox-sbx-…` und dem Label `llmbox.sandbox` angefasst, nie fremde. Kein privilegierter Modus, kein Host-Ordner als Laufwerk, kein Docker-Socket, Ports nur auf `127.0.0.1`, Grenzen für Speicher, CPU und Prozesse. Dateien gehen nur in und aus dem Workspace-Ordner. Eine Sandbox schützt deinen Rechner, ist aber kein Tresor: Mit Netzwerk kann Code darin Daten verschicken, die du hineinkopierst. Kopiere keine Geheimnisse hinein; für riskante Tests nimm das Netzwerk weg.
+
 ## Gedächtnis und Wissenssammlungen
 
 - **Gedächtnis:** kurze Sätze, die die KI in jedem Chat kennt. Im Chat: `/merke Text`.
@@ -352,6 +406,15 @@ Im autonomen Modus arbeitet die KI vollständig selbstständig: **keine Rückfra
 **Sicherheit:** Die KI ändert Dateien im Workspace und führt Befehle **mit deinen Benutzerrechten ohne Rückfrage** aus. Nutze den Modus nur für einen Ordner, dessen Inhalt gesichert ist (z. B. Git oder Backup), und prüfe das Ergebnis am Morgen. Die App blockiert gefährliche Befehle (rm -rf /, Laufwerke löschen oder formatieren, Herunterfahren, Registry-, Dienst- und Firewall-Änderungen, `git push`, Code aus dem Netz sofort ausführen) und erlaubt **keine Installationen**, solange du das nicht einschaltest. Das ist ein Sicherheitsnetz, **kein vollständiger Schutz**. Die Websuche (falls an) und das Lesen von Webseiten laufen ebenfalls ohne Rückfrage.
 
 Grenzen: Der Lauf setzt sich nach einem Neustart der App nicht von selbst fort (Knopf „Jetzt weitermachen“). Der Rechner muss an bleiben und die App offen.
+
+## Inkognito-Chat (Geister-Symbol)
+
+Das Geister-Symbol oben rechts startet einen Inkognito-Chat. Danach ist nur noch das Chatfenster sichtbar: Seitenleiste, Workspace-Panel, Statuszeile und alle Zusatzknöpfe sind ausgeblendet. Auch Verbindung und Modell sind ausgeblendet. In der Titelleiste steht mittig „Inkognito-Chat“ mit dem Geister-Symbol. Es bleiben Denkaufwand und das Anhängen von Dateien (links im Eingabefeld).
+
+- Der Chat wird **nie gespeichert** (nicht auf der Platte, nicht auf dem Hub, nicht im Gesamtverbrauch). Er verschwindet, sobald du Inkognito beendest (Geister-Symbol oder „Beenden“) oder die App schließt.
+- **Nichts greift im Hintergrund:** kein Systemprompt und kein Assistent, keine Werkzeuge (Dateien, Befehle, Unteragenten, Rückfragen, Websuche), kein Gedächtnis (auch „/merke“ speichert nichts), keine Wissenssammlungen, keine Skills, keine MCP-Server, kein Projekt, kein autonomer Modus, keine Prompt-Vorlagen. Das Modell bekommt nur deine Nachrichten und angehängte Dateien.
+- Die Modell-Parameter aus den Einstellungen (Temperatur, Kontextlänge und so weiter) gelten weiter, weil sie zur Verbindung gehören.
+- „Neuer Chat“ (Strg+N) im Inkognito-Modus verwirft den bisherigen Inkognito-Chat und beginnt einen neuen. Beim Beenden kehrst du zu deinem vorherigen Chat zurück, auch dein dort angefangener Entwurf bleibt erhalten.
 
 ## Daten
 

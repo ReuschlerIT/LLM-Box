@@ -16,16 +16,16 @@ Von [Reuschler-IT](https://github.com/ReuschlerIT) · Windows, Linux und Android
 Die fertigen Programme hängen als Dateien am jeweiligen GitHub-Release, nicht mehr im Repository
 (die Windows-Programme sind rund 84 MB und gehören nicht in eine Quellcode-Geschichte):
 
-**Aktuelle Version 1.0.91:** [Releases](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.91)
+**Aktuelle Version 1.0.94:** [Releases](https://github.com/ReuschlerIT/LLM-Box/releases/tag/1.0.94)
 
 | Datei | Für |
 |---|---|
-| `LLM.Box.Setup.1.0.91.exe` | Windows 10/11 (Installer) |
-| `LLM.Box.1.0.91.portable.exe` | Windows 10/11 (portable, ohne Installation) |
-| `LLM-Box-1.0.91-android.apk` | Android 8.0 oder neuer |
+| `LLM.Box.Setup.1.0.94.exe` | Windows 10/11 (Installer) |
+| `LLM.Box.1.0.94.portable.exe` | Windows 10/11 (portable, ohne Installation) |
+| `LLM-Box-1.0.94-android.apk` | Android 8.0 oder neuer |
 
 Alle drei Programme entstehen aus derselben Quelle. Ältere Versionen stehen unter
-[Releases](https://github.com/ReuschlerIT/LLM-Box/releases) (1.0.86, 1.0.83, 1.0.82, 1.0.70, 1.0.67, 1.0.65, 1.0.50).
+[Releases](https://github.com/ReuschlerIT/LLM-Box/releases) (1.0.94, 1.0.86, 1.0.83, 1.0.82, 1.0.70, 1.0.67, 1.0.65, 1.0.50).
 
 Beide Versionen haben dieselbe Oberfläche und dasselbe Chat-Format, der Austausch zwischen PC und
 Handy funktioniert in beide Richtungen (QR-Code, WLAN oder JSON-Datei – siehe unten).
@@ -224,6 +224,21 @@ Der vollständige Verlauf **einzelner Versionen ab 1.0.36** steht in [`llm-box/U
   Kontext leert sich selbst, Weitermachen bis zum Ergebnis (`finish_task`), Höchstdauer und
   Werkzeug-Grenzen einstellbar, gefährliche Befehle werden blockiert
 - Ab 1.0.81 prüft sie vor dem Abschluss einmal selbst ihr Ergebnis („Abschluss einmal prüfen lassen")
+
+### Neu in 1.0.92 bis 1.0.94
+- **Eingebaute Engine (1.0.92):** Die Box bringt llama.cpp mit (eigener Prozess, nur auf 127.0.0.1). Fehlt der
+  Build, lÃ¤dt die App den offiziellen Build passend zu System und Grafikkarte (CUDA, Vulkan,
+  ROCm, SYCL, CPU; SHA-256-PrÃ¼fung). Modelle direkt von Hugging Face suchen, ansehen und laden
+  (GGUF-Dateien, Quantisierungen mit Empfehlung und "passt in die GPU"-SchÃ¤tzung, Download mit
+  Fortsetzen und SHA-256-PrÃ¼fung, Hugging-Face-Token verschlÃ¼sselt). Eigene Engines (llama.cpp-
+  kompatibel, eigener Startbefehl, Strata) wÃ¤hlbar. Unter Android ist der Knopf verborgen.
+- **Qwen4 (1.0.93):** Sampling "Automatisch" (Empfehlung je Denkmodus, neue Verbindungen nutzen sie
+  automatisch) und Denkstufe "Maximal". Behoben: graues Fenster nach einem Absturz â€“ die App lÃ¤dt
+  die OberflÃ¤che selbst neu, jeder Absturz steht in ``crash.log``.
+- **KI-Console (1.0.94):** Knopf ">_" (Strg+Umschalt+K) zeigt live die Ausgabe aller Befehle der KI
+  (PowerShell, cmd, Sandbox) und erlaubt einzugreifen: Stopp, Zeitlimit verlÃ¤ngern, Text an das
+  laufende Programm senden, Hinweis an die KI. Eigene Befehle, vier Positionen (schwebend oder
+  angedockt). Beschreibung: ``docs/KI-CONSOLE.md``.
 
 ### Neu in 1.0.89 bis 1.0.91
 - **Sandbox (1.0.91):** Die KI legt selbstständig einen Container an (Docker oder Podman), führt darin

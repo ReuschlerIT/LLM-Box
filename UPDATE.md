@@ -1658,3 +1658,161 @@ Vorgängerversion: 1.0.90. Schwerpunkt: Sandbox (Container) für die KI mit Kons
 
 ## Geänderte Dateien
 `main.js`, `preload.js`, `package.json` (Version, `build.files`), `package-lock.json`, `sandbox.js` (neu), `renderer/index.html`, `renderer/styles.css`, `renderer/js/app.js`, `settingsgroups.js`, `sandbox.js` (neu), `i18n-lex-v91.js` (neu), `docs/HANDBUCH.md`, `UPDATE.md`.
+
+
+# Update: Version 1.0.92
+
+Vorgängerversion: 1.0.91. Schwerpunkt: **eingebaute Engine** (llama.cpp) und **Modelle direkt von Hugging Face** laden und starten. Ollama oder LM Studio werden nicht mehr gebraucht. Ihre bereits geladenen Modelle lassen sich aber mitnutzen.
+
+## Neu: Eingebaute Engine (llama.cpp)
+- Die LLM Box bringt **llama.cpp** mit. Das ist die Engine (ggml), auf der auch Ollama, LM Studio und viele andere lokale Modell-Server aufbauen. Gestartet wird `llama-server` als eigener Prozess, nur auf `127.0.0.1` (Netzwerk-Freigabe optional, mit API-Schlüssel). Die App wartet auf `/health` und beendet die Engine mit dem Programm.
+- **Bereitstellung:** Mitgeliefert im Ordner `engine/` (gebaute App: `resources/engine/`, gefüllt von `tools/fetch-engine.js`, das `build-exe.bat`/`build-linux.sh` aufrufen; Standard: Vulkan). Fehlt sie, lädt die App den **offiziellen Build** von github.com/ggml-org/llama.cpp passend zu System und Grafikkarte: CUDA bei NVIDIA (CUDA 13 ab Treiber 580, sonst 12.x, mit `cudart`), Vulkan bei AMD/Intel, Metal auf dem Mac, sonst CPU. Wählbar: CPU, Vulkan, CUDA, ROCm, SYCL. Prüfung per SHA-256 (Feld `digest` der GitHub-API), Probelauf mit `--version`, alte Builds werden aufgeräumt. „Nach Update suchen“ vergleicht mit dem neuesten Build.
+- llama.cpp veröffentlicht seine Builds inzwischen als Vorabversionen (`b12948` usw.), das Release „latest“ enthält keine Programmdateien. Die App sucht daher in den letzten 25 Releases den neuesten mit passender Datei.
+
+## Neu: Modelle von Hugging Face
+- Neuer Knopf **„Modelle“** in der oberen Leiste (Modul „Modelle & Engine“, abschaltbar). Seiten: Meine Modelle, Hugging Face, Engine, Protokoll, Einstellungen.
+- **Suche** nach GGUF-Modellen (sortiert nach Downloads, Trend, Likes oder Datum). Direkteingabe `Anbieter/Modell` oder Link. Ein Repository **ohne GGUF** (z. B. Original-Safetensors) führt zu den GGUF-Fassungen anderer Anbieter.
+- **Detailansicht:** Architektur, Parameter, Kontext, Lizenz, Grundmodell. Alle Quantisierungen mit Größe, Kennzeichnung „empfohlen“ (Q4_K_M), Schätzung „passt in die GPU / GPU + Arbeitsspeicher / zu groß“ anhand von VRAM (nvidia-smi bzw. Win32_VideoController) und Arbeitsspeicher. Geteilte Dateien werden zusammengefasst. Bild-Projektoren (`mmproj`) sind wählbar, Hilfsdateien (`MTP/`, `mtp-…`, `draft-…`) ausgeblendet.
+- **Download** im Hauptprozess mit Fortschritt, Geschwindigkeit, Restzeit und Abbruch. Er läuft weiter, wenn das Fenster zu ist, und setzt nach einem Abbruch fort (HTTP Range). SHA-256 aus der Dateiliste des Hubs wird geprüft. Speicherplatz wird vorher geprüft. Ablage: `<Modellordner>/<Anbieter>/<Modell>/<Datei>`.
+- **Zugangsbeschränkte Modelle:** optionales Hugging-Face-Token, verschlüsselt mit `safeStorage` (Windows: DPAPI). Es geht nur an huggingface.co: Bei Weiterleitung auf das CDN wird der Kopf `Authorization` entfernt.
+- **Meine Modelle:** eigener Modellordner (änderbar), einzelne GGUF-Dateien und **nur lesend** die Modelle aus **Ollama** (Manifeste → `blobs/sha256-…`, inkl. Projektor) und **LM Studio** (`~/.lmstudio/models`). Starten, Beenden, Löschen (nur im eigenen Ordner, mit Rückfrage).
+- **Starten:** Nach dem Start legt die App die Verbindung **„Eingebaute Engine (llama.cpp)“** an (ID `llmbox_engine`), macht sie aktiv und wählt das Modell. Startoptionen: Kontext, GPU-Schichten, parallele Anfragen, Port (bei Belegung der nächste freie), Flash Attention, weitere Optionen, Netzwerk-Freigabe, API-Schlüssel, automatischer Start beim Programmstart. Fehler beim Start werden erklärt: zu wenig Speicher, unbekannte Architektur, fehlende Bibliothek, Port belegt, unbekannte Option.
+
+## Neue und geänderte Dateien
+- Neu: `engine.js` (Manager im Hauptprozess), `renderer/js/engine.js` (Oberfläche), `renderer/js/i18n-lex-v92.js` (Englisch, Französisch), `tools/fetch-engine.js`, `engine/LIESMICH.txt`.
+- Geändert: `main.js` (Handler `engine:*`, `safeStorage`, Beenden), `preload.js` (`api.engine`), `renderer/index.html` (Knopf, Skripte), `renderer/js/app.js` (`engineInit`), `renderer/js/modules.js` (Modul „Modelle & Engine“), `renderer/styles.css`, `package.json` (Version, `build.files`, `extraResources`, Skript `fetch-engine`), `build-exe.bat`, `build-linux.sh`, `.gitignore`, `README.md`, `THIRD-PARTY-NOTICES.md`, `docs/HANDBUCH.md`, `UPDATE.md`.
+- Keine neuen npm-Abhängigkeiten. Unter Android und im Hub gibt es `api.engine` nicht: Der Knopf bleibt verborgen.
+
+## Geprüft und nicht geprüft
+**Geprüft am 3. Dezember 2026** (Windows 11, Node.js 26.14, Intel-Grafik, gegen die echten Dienste):
+- **Engine:** `checkUpdate` findet Build b12948, `installEngine` (CPU) lädt 25,6 MB von GitHub, prüft SHA-256, entpackt mit `tar.exe`, findet `llama-server.exe` und meldet „version: 1.1.0-dev (build 12948)“. Die Erkennung schlug bei der Intel-Grafik richtig Vulkan vor.
+- **Hugging Face:** Suche „SmolLM2-135M-Instruct“, Dateiliste mit 23 Quantisierungen, Architektur und Kontext. Download der Q4_K_M-Datei (105 MB) mit **Abbruch bei 30 MB und Fortsetzen**, SHA-256 über den fortgesetzten Teil bestätigt. Die Datei erscheint unter „Meine Modelle“.
+- **Server:** Start in 0,7 s auf Port 8090. `/v1/models` liefert `data` mit dem Alias (das liest die App). `/v1/chat/completions` antwortet mit 200 und Text. Beenden funktioniert. Eine ungültige Startoption führt zur Meldung „Unbekannte Startoption“.
+- **Oberfläche** (jsdom, komplette `index.html` mit nachgebildetem Hauptprozess), je 24 Prüfungen in Deutsch, Englisch und Französisch, ohne JS-Fehler und ohne deutsche Reste: Knopf, alle fünf Seiten, Start mit `mmproj`, Anlegen und Aktivieren der Verbindung `llmbox_engine` samt Modell, Serverzustand, grüner Knopf, Suche, Detailansicht (Empfehlung, geteilte Dateien, „vorhanden“), Rückfrage bei großem Download, Download mit Projektor, Fortschrittsbalken mit GB/Tempo/Restzeit, Repo ohne GGUF → Alternativen, Engine-Update, Protokoll, Einstellungen speichern, Modul registriert.
+- **Echte App (Electron 33.4.11)** mit eigenem Testdatenordner: Knopf „Modelle“, Fenster, „Starten“ → Verbindung „Eingebaute Engine (llama.cpp)“ und Modell werden automatisch gewählt, Statusleiste „1 Modell“, Knopf grün. Eine Frage im Chat bekam eine Antwort (81 Tokens/s auf der CPU, Statistik vollständig). Hugging-Face-Suche „gemma“ und Detailansicht über den echten Hauptprozess (Architektur, Kontext, Lizenz, Projektoren, Speicher-Schätzung). Beim Schließen der App wird `llama-server` beendet (vorher 1 Prozess, danach 0).
+- Syntaxprüfung (`node --check`) aller geänderten Dateien.
+- Korrigiert durch die Tests: Kennzeichnung der Quantisierungen `Q4_0_4_4`/`Q4_0_8_8` (wurden als „Q4_0“ angezeigt), französischer Hinweis (« Réglages »), Parameterzahl als „25,2 Mrd.“ statt „25233,1 Mio.“.
+
+**Nicht geprüft:**
+- In Electron nicht angeklickt: die Dateidialoge („GGUF-Datei hinzufügen“, „Modellordner ändern“) und das Speichern des Tokens mit `safeStorage`.
+- Die Varianten **Vulkan, CUDA, ROCm** (hier nur CPU gelaufen), große und geteilte Modelle, Hugging-Face-Token (gesperrte Modelle).
+- Das Einlesen echter **Ollama**-Manifeste und LM-Studio-Ordner (auf dem Testrechner nicht vorhanden). Manche neueren Ollama-Modelle nutzen Ollamas eigene Engine und laufen in llama.cpp eventuell nicht.
+- Der Build mit `build-exe.bat` (Mitliefern unter `resources/engine`), Linux, macOS und Android.
+
+## Nachtrag 1.0.92: Zusatzdateien und veraltete Fassungen
+**Anlass:** `dspark-Inkling-2-Mini-Q8_0_Old.gguf` aus `unsloth/Inkling-2-Mini-GGUF` ließ sich nicht starten (`check_tensor_dims: tensor 'markov_w1.weight' has wrong shape`). Die Datei ist kein eigenständiges Modell, sondern ein Zusatzmodul für spekulatives Dekodieren (Architektur `dflash`), dazu in einer veralteten Fassung („Old“).
+- **Dateiliste:** Zusatzdateien (`dspark`, `dflash`, `draft`, `mtp`, `eagle`, `imatrix`, Ordner `Old…`/`legacy`) und Dateien mit `_Old` werden ausgeblendet. Die Detailansicht nennt die Anzahl. Hat ein Repository einen Ordner `Mainline_Support` (Fassung für das offizielle llama.cpp), bietet die App nur diese Dateien an. `.gguf_file` wird beim Speichern zu `.gguf`.
+- **Vor dem Start** liest die App den GGUF-Kopf (Architektur, Typ). Zusatzmodule, Adapter (LoRA) und Projektoren werden mit Erklärung abgewiesen. Unter „Meine Modelle“ stehen sie mit Kennzeichnung und gesperrtem Startknopf.
+- **Fehlermeldung:** „wrong shape“, „missing tensor“ und ähnliche Fehler werden jetzt erklärt (falsche Datei, veraltete oder Sonderfassung, Hinweis auf `Mainline_Support`).
+- **Geprüft** gegen das echte Repository: 10 Varianten nur aus `Mainline_Support`, 21 Dateien ausgeblendet, 3 Projektoren. GGUF-Kopf (erste 4 MB per Range): `dspark…` → `dflash` (abgewiesen), Mainline-Datei → `inkling2_loop` (Modell), `mmproj` → `clip`. Gegenprobe ohne Änderung: SmolLM2 (23 Varianten), Qwen3.8-27B (26 Varianten). Oberfläche (jsdom) in Deutsch, Englisch und Französisch ohne Fehler.
+- **Nicht geprüft:** ein echter Start von Inkling-2-Mini (zu großer Download für den Test).
+
+## Nachtrag 1.0.92: Löschen aus der Download-Liste, eigene Engines
+- **Behoben:** Das **X** auf einer Download-Karte blendete sie nur im Fenster aus. Mit dem nächsten Status kam sie zurück. Jetzt nimmt das X den Auftrag auch im Hauptprozess weg (`engine:dismissJob`). Die Liste übernimmt den Stand des Hauptprozesses.
+- **Neu:** Papierkorb auf der Karte eines fertigen Model-Downloads: löscht das Modell (Rückfrage, nur im eigenen Modellordner). Das X sagt jetzt „Aus der Liste nehmen (die Datei bleibt erhalten)“.
+- **Neu: Eigene Engines** (Engine → Engines): Auswahl, mit welcher Engine gestartet wird. Arten:
+  - **llama.cpp-kompatibel:** Ordner oder Datei mit `llama-server` (eigener Build, Fork). Probelauf mit `--version` beim Eintragen.
+  - **Eigener Startbefehl:** Programm plus Startargumente mit Platzhaltern, Stopp-Argumente, Prüfadresse (Standard `/v1/models`), Arbeitsordner. `.cmd`/`.bat` laufen über `cmd.exe`, auch bei Leerzeichen im Pfad. Kehrt das Programm mit Code 0 zurück und der Server antwortet, gilt er als „im Hintergrund“ und wird mit den Stopp-Argumenten beendet (auch beim Schließen der App). Der Modellname kommt aus `/v1/models`.
+  - **Strata** wird beim Ordner automatisch erkannt (`terminal\bin\strata.cmd`): `launch --model-path {model} --port {port} --context {ctx} --access {access} --api-key {apikey} --yes --no-tui --restart`, Stopp `launch --stop`. Verständliche Meldung, wenn Strata ein Modell nicht unterstützt.
+- Dateien: `engine.js`, `main.js`, `preload.js`, `renderer/js/engine.js`, `renderer/js/i18n-lex-v92.js`, `renderer/styles.css`, `docs/HANDBUCH.md`.
+- **Geprüft** (Node 26.14, eigener Testdatenordner): Ausblenden bleibt ausgeblendet. Platzhalter samt Wegfall leerer Optionen. Eigener llama-server (CPU-Build) erkannt, aktiv gesetzt, doppelter Eintrag abgelehnt, SmolLM2 gestartet und beendet. Eigener Startbefehl über eine `.cmd`-Attrappe in einem Pfad mit Leerzeichen: `--version`, Start im Vordergrund, Start im Hintergrund mit Stopp-Befehl. Strata-Ordner `D:\LLM_WORKSPACE\Engine` erkannt, antwortet mit „strata 0.2.24 (build 0.1.72)“. Start von SmolLM2 mit Strata wird mit der neuen Meldung abgelehnt. Probelauf `strata launch --plan` mit den Argumenten der App: Argumente angenommen. Oberfläche (jsdom) mit je 31 Prüfungen in Deutsch, Englisch und Französisch ohne Fehler und ohne deutsche Reste.
+- **Nicht geprüft:** ein echter Strata-Start mit einem unterstützten Modell (Strata-Engine und großes Modell nötig), die Dateidialoge in Electron, eigene Engines unter Linux und macOS.
+
+# Update: Version 1.0.93
+
+Vorgängerversion: 1.0.92. Schwerpunkt: **Qwen4** (z. B. Qwen4-35B-A3B mit Strata). Gemessen mit Strata auf einer RTX 3090: Die Geschwindigkeit begrenzt der Server, nicht die LLM Box. Ohne Denkphase sind die neuen Qwen4-Werte etwa 3 % schneller.
+
+## Neu: Sampling „Automatisch“
+- Neue Auswahl unter **Verbindung → Sampling-Parameter**: **„Automatisch (Qwen4: Empfehlung je Denkmodus, sonst Werte der App)“**. Sie ist für neue Verbindungen und für Verbindungen ohne gespeicherte Wahl vorausgewählt.
+- Qwen4 bekommt die Werte seiner Modellkarte. Mit Denkphase: Temperatur 1,0, Top-P 0,95, Top-K 20, Min-P 0, Presence 0. Ohne Denkphase („Aus“): Temperatur 0,7, Top-P 0,8, Top-K 20, Min-P 0, Presence 1,5.
+- Eine niedrigere Temperatur der App bleibt erhalten, z. B. die Werkzeug-Temperatur 0,6 bei Dateiarbeit. Die Übersetzung des Gedankengangs behält ihre Temperatur 0,2.
+- Andere Modelle und Verbindungen mit gespeicherter Wahl („App“ oder „Server“) verhalten sich wie bisher.
+
+## Neu: Denkstufe „Maximal“
+- Neue Stufe **„Maximal“** (`xhigh`) im Denk-Menü: sehr gründliches Nachdenken bei Qwen4.
+- Andere Modelle und Claude bekommen dabei „Hoch“, weil deren Server `xhigh` ablehnen.
+- Bei Qwen4 ist „Normal“ gleich „Hoch“: Qwen4 kennt nur off, low, high und xhigh.
+
+## Sprachen
+- Neue Texte auf Englisch und Französisch in `renderer/js/i18n-lex-v93.js`.
+
+## Behoben: graues Fenster
+- Stürzte die Oberfläche ab oder hing sie (beobachtet beim Öffnen von „Einstellungen → Projekte & Dateien“, während ein Modell antwortete), blieb das Fenster grau. Weil das Fenster unter Windows rahmenlos ist und die Knöpfe zum Schließen zur Oberfläche gehören, half nur hartes Beenden.
+- Jetzt lädt die App die Oberfläche nach einem Absturz selbst neu. Stürzt sie innerhalb von 30 Sekunden erneut ab, fragt sie „Neu laden“ oder „Beenden“. Hängt die Oberfläche, fragt sie „Warten“, „Neu laden“ oder „Beenden“ (Deutsch, Englisch, Französisch nach der Sprache der Oberfläche). Gespeicherte Chats bleiben erhalten, eine laufende Antwort endet.
+- Jeder Absturz und Hänger steht mit Grund in `crash.log` im Datenordner (`%APPDATA%LLM Box`), damit sich die Ursache finden lässt.
+
+- Dateien: `main.js`, `renderer/js/llm.js`, `renderer/js/app.js`, `renderer/js/settings.js`, `renderer/js/thinktr.js`, `renderer/js/i18n-lex-v93.js`, `renderer/index.html`, `package.json`.
+- **Geprüft:** Syntax aller Skripte (`node --check`). Sampling- und Denkstufen-Logik mit Node für Qwen4 mit und ohne Denkphase, Werkzeug-Temperatur, eigene Werte der Übersetzung, App-Modus, andere Modelle und `xhigh` bei anderen Modellen. Die neue Absturz-Behandlung mit nachgebildetem Fenster und Dialog: erster Absturz lädt neu, zweiter fragt, Hänger mit Warten, Neu laden und Beenden, französische Texte, Einträge in `crash.log`. Die Seite „Projekte & Dateien“ in einem Browser mit der echten Oberfläche und echten Einstellungen, auch während einer gestreamten Antwort: kein Hänger, keine Fehler.
+- **Nicht geprüft:** die Oberfläche in Electron mit der neuen Stufe und der neuen Auswahl, ob Strata `reasoning_effort: xhigh` annimmt, und die eigentliche Ursache des grauen Fensters (in einem Browser nicht nachstellbar; `crash.log` nennt sie beim nächsten Auftreten).
+
+# Update: Version 1.0.94
+
+Vorgängerversion: 1.0.93. Schwerpunkt: **KI-Console**. Du siehst alle Befehle, die die KI auf deinem Rechner ausführt, live und kannst eingreifen. Ausführliche Beschreibung: `docs/KI-CONSOLE.md` (Deutsch), `docs/KI-CONSOLE.en.md` (English), `docs/KI-CONSOLE.fr.md` (Français).
+
+### Deutsch
+
+#### Neu: KI-Console
+- Neuer Knopf **„>_“** oben rechts neben dem Kontextbalken, Tastenkürzel **Strg+Umschalt+K**. Ein grüner Zähler zeigt, wie viele Befehle gerade laufen.
+- Die Console zeigt live die Ausgabe aller Befehle der KI: `run_command` (PowerShell, cmd, unter Linux sh), `install_tool` und `sandbox` mit `action=exec`. Links stehen die Befehle mit Quelle (KI oder Du), Shell und Laufzeit, rechts Befehl, Arbeitsordner, verbleibendes Zeitlimit und Ausgabe. Bis zu 60 Einträge bleiben erhalten, auch wenn die Oberfläche neu lädt.
+- **Eingreifen:** Stopp (mit allen Unterprozessen), Zeitlimit um 1 oder 10 Minuten verlängern, Text an das laufende Programm senden (stdin), „Eingabe schließen“ (Ende der Eingabe), Hinweis an die KI.
+- **Hinweis an die KI:** Er wird an das Ergebnis des Befehls angehängt. Am Ende des Ergebnisses steht unter „Eingriff des Nutzers (KI-Console)“, was du getan hast: Anzahl der Eingaben (ohne deren Text, damit z. B. Passwörter nicht im Chat landen), Verlängerungen und deine Hinweise.
+- **Eigene Befehle:** Sie laufen in PowerShell oder cmd im Workspace-Ordner des Chats (ohne Workspace: im Benutzerordner) mit 10 Minuten Zeitlimit. Die KI sieht das Ergebnis nicht.
+- **„Eingabe offen halten“** (Standard: aus): Eingeschaltet bleibt die Eingabe neuer Befehle offen, und PowerShell läuft ohne `-NonInteractive`. So lassen sich `Read-Host` und Bestätigungsfragen in der Console beantworten. Ausgeschaltet bekommen Programme wie bisher sofort „Ende der Eingabe“ und hängen nicht.
+- **„Automatisch öffnen“:** Die Console öffnet sich, sobald die KI einen Befehl startet.
+- **Position:** schwebend (Standard), unten angedockt (zwischen Chat und Eingabefeld), rechts angedockt (zwischen Chat und Workspace-Panel) oder links angedockt (zwischen Chatliste und Chat). Angedockt lässt sich die Größe am Rand ziehen. Position, Größe und Offen-Zustand werden gespeichert.
+- Sandbox-Befehle nehmen keine Eingabe an (`docker exec` ohne `-i`). Stopp und Hinweis an die KI gehen dort. Die Sandbox-Konsole bleibt unverändert.
+- Unter **Einstellungen → Module** lässt sich die Console mit „KI-Console“ ausblenden.
+
+#### Sprachen
+- Alle neuen Texte auf Englisch und Französisch in `renderer/js/i18n-lex-v94.js`, Texte mit Zahlen als Muster (`I18N_PAT`).
+
+#### Geänderte und neue Dateien
+- Neu: `renderer/js/console.js`, `renderer/js/i18n-lex-v94.js`, `docs/KI-CONSOLE.md`, `docs/KI-CONSOLE.en.md`, `docs/KI-CONSOLE.fr.md`.
+- Geändert: `main.js` (zentrale Liste `conHub`, `runProc` mit stdin-Leitung, verlängerbares Zeitlimit, Sandbox-Befehle in der Console, IPC `console:*`), `preload.js` (`api.console`), `renderer/index.html`, `renderer/js/app.js`, `renderer/js/modules.js`, `renderer/styles.css` (Console, Andocken, kürzerer Kontextbalken bei enger Leiste), `package.json`, `package-lock.json`.
+
+#### Geprüft und nicht geprüft
+- **Geprüft** in Electron 33 mit eigenem Datenordner, gesteuert über das DevTools-Protokoll: Antwort auf `[Console]::In.ReadLine()` und `Read-Host` über die Console, Hinweis an die KI im Ergebnis, Verlängern um 60 s, Stopp, Programme hängen bei ausgeschaltetem Schalter nicht, eigene Befehle, Liste nach Neuladen, alle vier Positionen, Ziehen am Rand, Wiederherstellen der angedockten Console nach Neuladen, Fehlerfall „Start fehlgeschlagen“. Übersetzungen: alle Texte der Console mit einem Skript gegen die Wörterbücher geprüft (Englisch und Französisch vollständig).
+- **Nicht geprüft:** ein echter Chat, in dem ein Modell selbst Befehle startet, die Sandbox (kein Docker/Podman eingerichtet) und Linux.
+- **Bekannt, nicht neu:** Auf der Werkzeugkarte im Chat fehlt manchmal das letzte Stück der Live-Ausgabe. Das fertige Ergebnis ist vollständig. Der Code dafür ist gegenüber 1.0.93 unverändert.
+
+### English
+
+#### New: AI console
+- New **“>_”** button at the top right next to the context bar, shortcut **Ctrl+Shift+K**. A green counter shows how many commands are running.
+- The console shows the live output of every AI command: `run_command` (PowerShell, cmd, sh on Linux), `install_tool` and `sandbox` with `action=exec`. On the left the commands with source (AI or You), shell and run time; on the right the command, working folder, remaining time limit and output. Up to 60 entries are kept, even when the interface reloads.
+- **Intervene:** stop (with all child processes), extend the time limit by 1 or 10 minutes, send text to the running program (stdin), “Close input” (end of input), note to the AI.
+- **Note to the AI:** it is appended to the command’s result. At the end of the result, “Eingriff des Nutzers (KI-Console)” lists what you did: number of inputs (without their text, so passwords do not end up in the chat), extensions and your notes.
+- **Own commands:** they run in PowerShell or cmd in the chat’s workspace folder (without a workspace: in your user folder) with a 10-minute limit. The AI does not see the result.
+- **“Keep input open”** (default: off): when on, new commands keep their input open and PowerShell runs without `-NonInteractive`, so `Read-Host` and confirmation prompts can be answered in the console. When off, programs get “end of input” immediately as before and do not hang.
+- **“Open automatically”:** the console opens as soon as the AI starts a command.
+- **Position:** floating (default), docked at the bottom (between chat and input), docked right (between chat and workspace panel) or docked left (between chat list and chat). When docked, drag the edge to resize. Position, size and open state are saved.
+- Sandbox commands accept no input (`docker exec` without `-i`); stop and note to the AI work there. The sandbox console is unchanged.
+- **Settings → Modules → “KI-Console”** hides the console.
+
+#### Languages
+- All new texts in English and French in `renderer/js/i18n-lex-v94.js`, texts with numbers as patterns (`I18N_PAT`).
+
+#### Tested and not tested
+- **Tested** in Electron 33 with a separate data folder via the DevTools protocol: answering `[Console]::In.ReadLine()` and `Read-Host` in the console, note to the AI in the result, extending by 60 s, stop, no hang with the switch off, own commands, list after reload, all four positions, resizing, restoring the docked console after reload, “start failed” error. Translations checked with a script against the dictionaries (English and French complete).
+- **Not tested:** a real chat in which a model starts commands itself, the sandbox (no Docker/Podman set up) and Linux.
+
+### Français
+
+#### Nouveau : console IA
+- Nouveau bouton **« >_ »** en haut à droite, à côté de la barre de contexte, raccourci **Ctrl+Maj+K**. Un compteur vert indique le nombre de commandes en cours.
+- La console affiche en direct la sortie de toutes les commandes de l’IA : `run_command` (PowerShell, cmd, sh sous Linux), `install_tool` et `sandbox` avec `action=exec`. À gauche les commandes avec leur origine (IA ou Vous), le shell et la durée ; à droite la commande, le dossier de travail, le délai restant et la sortie. Jusqu’à 60 entrées sont conservées, même après un rechargement de l’interface.
+- **Intervenir :** arrêter (avec tous les sous-processus), prolonger le délai d’1 ou 10 minutes, envoyer du texte au programme en cours (stdin), « Fermer l’entrée » (fin de l’entrée), remarque à l’IA.
+- **Remarque à l’IA :** elle est ajoutée au résultat de la commande. À la fin du résultat, « Eingriff des Nutzers (KI-Console) » indique ce que vous avez fait : nombre d’entrées (sans leur texte, pour que les mots de passe n’apparaissent pas dans le chat), prolongations et vos remarques.
+- **Commandes personnelles :** elles s’exécutent dans PowerShell ou cmd dans le dossier de l’espace de travail du chat (sans espace de travail : dans votre dossier utilisateur), délai 10 minutes. L’IA ne voit pas le résultat.
+- **« Garder l’entrée ouverte »** (par défaut : désactivé) : activé, les nouvelles commandes gardent leur entrée ouverte et PowerShell s’exécute sans `-NonInteractive` ; `Read-Host` et les demandes de confirmation peuvent ainsi recevoir une réponse dans la console. Désactivé, les programmes reçoivent comme avant immédiatement « fin de l’entrée » et ne se bloquent pas.
+- **« Ouvrir automatiquement » :** la console s’ouvre dès que l’IA lance une commande.
+- **Position :** flottante (par défaut), ancrée en bas (entre le chat et la saisie), ancrée à droite (entre le chat et le panneau de l’espace de travail) ou ancrée à gauche (entre la liste des chats et le chat). Une fois ancrée, faites glisser le bord pour la redimensionner. Position, taille et état ouvert sont enregistrés.
+- Les commandes sandbox n’acceptent pas d’entrée (`docker exec` sans `-i`) ; l’arrêt et la remarque à l’IA fonctionnent. La console sandbox reste inchangée.
+- **Paramètres → Modules → « KI-Console »** masque la console.
+
+#### Langues
+- Tous les nouveaux textes en anglais et en français dans `renderer/js/i18n-lex-v94.js`, textes avec nombres sous forme de modèles (`I18N_PAT`).
+
+#### Testé et non testé
+- **Testé** dans Electron 33 avec un dossier de données séparé via le protocole DevTools : réponse à `[Console]::In.ReadLine()` et `Read-Host` dans la console, remarque à l’IA dans le résultat, prolongation de 60 s, arrêt, aucun blocage avec l’option désactivée, commandes personnelles, liste après rechargement, les quatre positions, redimensionnement, restauration de la console ancrée après rechargement, erreur « démarrage échoué ». Traductions vérifiées par script avec les dictionnaires (anglais et français complets).
+- **Non testé :** un vrai chat où un modèle lance lui-même des commandes, la sandbox (Docker/Podman non installé) et Linux.

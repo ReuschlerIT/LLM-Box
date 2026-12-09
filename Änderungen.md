@@ -2869,3 +2869,33 @@ ausgefuehrt.**
   1.0.91 mit 3 Assets (APK, Setup, Portable), online verifiziert.
 - **Naechster Schritt:** Windows-Programm installieren/starten (nur gebaut und gescannt), Sandbox mit
   echtem Docker/Podman testen, Geraetetest der APK (Inkognito, Skills-Suche, Sandbox als Desktop-only).
+## 120. LLM Box auf 1.0.94 gebracht und veroeffentlicht (eingebaute Engine, Qwen4, KI-Console) (9.12.2026)
+
+- **Ausloeser:** Der Nutzer meldete eine neue Version und bat um den ueblichen Ablauf. Die Quelle
+  (Workspace, llm-box\package.json) war bereits 1.0.94; das Repo
+  (C:\GIT-LLM-BOX\LLM-Box) hatte 1.0.91 committed und die 1.0.94-Dateien uncommittet im Stamm.
+- **Drei Versionen auf einmal:** 1.0.92 (eingebaute Engine llama.cpp + Hugging-Face-Modelle),
+  1.0.93 (Qwen4-Sampling/Denkstufe, graues Fenster behoben), 1.0.94 (KI-Console).
+- **Android-Port:** webapp per build-android.ps1 auf 1.0.94; build.gradle versionCode 94 /
+  versionName 1.0.94-android. 16 Build-Patches greifen (patch-check: 0 Abbrueche).
+- **Neue Desktop-only-Kanäle gekapselt:** check-api.js meldete 36 fehlende Kanäle (engine.*,
+  console.*). engine.js kapselt ueber engAvail() (api.engine + !IS_ANDROID), console.js versteckt
+  den Knopf ohne api.console. desktopOnly-Liste in check-api.js um engine.*, console.* und
+  keepInput/list/onEvent erweitert. Danach: keine fehlenden Kanäle.
+- **Bereinigung:** Die Android-eigenen Beispieldaten des Adapters (192.168.1.30, Qwen_Projects,
+  Laufwerksbuchstabe Z: im Kommentar) und die Desktop-Beispiele (192.168.1.50 in discover.js und
+  i18n-lex-v82c.js, 192.168.1.20 in live.js/owui.js/i18n-lex-v82b.js) nutzen jetzt Testnetz-
+  und Platzhalterwerte (192.0.2.x, MeinProjekt). Vorher: 55 Fundstellen in der APK, nachher 15
+  (sieben Administrator-Wortmeldungen, acht Beispielpfade mit Platzhaltern).
+- **Pruefung:** alle 11 Prueflaeufe bestanden, 0 Fehler (tmp-test94.txt); UI-Boot 77 geprueft.
+- **Bereinigte Build-Kopie** frisch auf 1.0.94 (tmp-clean-setup-94.txt); eigene Quelle sauber.
+- **Artefakte gebaut und gescannt (alle sauber):** APK 12.137.516 B (versionCode 94),
+  Setup 84.305.150 B (5 Zufallsbytefolgen), portable 84.062.791 B (5), app.asar 478 Dateien
+  8 Fundstellen (Urheberangabe + Administrator-Wortmeldungen), 0 kritisch.
+- **Doku auf 1.0.94:** README.md (Download-Tabelle, Abschnitt "Neu in 1.0.92 bis 1.0.94"),
+  RELEASE.md (Titel, Kopf, Programmtabelle, gemeinsamer Abschnitt 1.0.71-1.0.94, Geprueft-Teil).
+- **Veroeffentlichung:** Repo-Abgleich (tmp-repo-apply.ps1), Commit + git push origin main,
+  Tag 1.0.94 gesetzt und gepusht. Historien-Scan: 0 personenbezogene Fundstellen.
+  GitHub-Release 1.0.94 mit 3 Assets (APK, Setup, Portable), online verifiziert.
+- **Naechster Schritt:** Windows-Programm installieren/starten (nur gebaut und gescannt),
+  echte Engine/KI-Console am Geraet pruefen.

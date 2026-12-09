@@ -1,0 +1,8 @@
+Skript-Ordner der LLM-Box-Skills (ab Version 1.0.90)
+
+Diese Python-Skripte gehören zu den mitgelieferten Skills (Dateien lesen, Word, Excel, PowerPoint, PDF, Strata).
+Die LLM Box kopiert sie beim Start in ihren Datenordner (Einstellungen > Skills > Skript-Ordner zeigt den Pfad)
+und trägt den Pfad beim Laden eines Skills automatisch ein.
+
+Voraussetzungen und benötigte Python-Pakete stehen in Abschnitt 1 "Voraussetzungen" des jeweiligen Skills.
+Änderungen im kopierten Ordner werden bei einem Update überschrieben.

@@ -221,8 +221,8 @@
   /* ══════════ Netzwerkordner (SMB) als Workspace ══════════ */
   // Die Desktop-Version kennt nur lokale Ordner. Auf Android wird zusaetzlich eine
   // Windows-Freigabe angeboten. Beide Schreibweisen werden akzeptiert:
-  //   \\192.0.2.10\daten\MeinProjekt     (Windows-UNC, wie am PC ueblich)
-  //   /smb/192.0.2.10/daten/MeinProjekt  (interne Form der App)
+  //   \\192.0.2.30\homes\MeinProjekt     (Windows-UNC, wie am PC ueblich)
+  //   /smb/192.0.2.30/homes/MeinProjekt  (interne Form der App)
   // Die Zugangsdaten bleiben im privaten App-Speicher (files/data/smb.json); die
   // Web-Seite bekommt sie nie zurueck und sendet sie nur beim Speichern.
   /* Netzwerkordner in die interne Form /smb/rechner/freigabe/… bringen.
@@ -290,7 +290,7 @@
 
     const pathIn = document.createElement('input');
     pathIn.type = 'text';
-    pathIn.placeholder = '\\192.0.2.10\\daten\\MeinProjekt';
+    pathIn.placeholder = '\\192.0.2.30\\homes\\MeinProjekt';
     pathIn.value = cur.startsWith('/smb/') ? cur.replace(/^\/smb\//, '\\\\').replace(/\//g, '\\') : '';
     pathIn.style.cssText = 'width:100%;min-height:42px;font-size:15px';
 
@@ -354,7 +354,7 @@
     async function apply() {
       const p = smbNorm(pathIn.value);
       if (!/^\/smb\/[^/]+\/[^/]+/.test(p)) {
-        status.textContent = 'Bitte die Freigabe angeben, z. B. \\\\192.0.2.10\\daten oder /smb/192.0.2.10/daten';
+        status.textContent = 'Bitte die Freigabe angeben, z. B. \\\\192.0.2.30\\homes oder /smb/192.0.2.30/homes';
         return;
       }
       pathIn.value = prettyWsPath(p);   // Windows-Syntax zurueckzeigen
@@ -424,7 +424,7 @@
     const lab = document.createElement('div');
     lab.className = 'flabel';
     lab.innerHTML = '<b>Netzwerkordner (SMB)</b><div class="fhint">Windows-Freigabe im LAN, direkt gelesen und beschrieben. '
-      + 'Pfad wahlweise als <code>\\\\192.0.2.10\\daten</code> oder <code>/smb/192.0.2.10/daten</code>.</div>';
+      + 'Pfad wahlweise als <code>\\\\192.0.2.30\\homes</code> oder <code>/smb/192.0.2.30/homes</code>.</div>';
     const ctrl = document.createElement('div');
     ctrl.className = 'fctrl';
     ctrl.style.flexDirection = 'column';
@@ -515,7 +515,7 @@
       let curDir = '';
       try { curDir = (S.sync && S.sync.dir) || ''; } catch {}
 
-      const pathIn = inp('text', '\\192.0.2.30\\daten oder /smb/192.0.2.30/daten');
+      const pathIn = inp('text', '\\192.0.2.31\\homes oder /smb/192.0.2.31/homes');
       pathIn.value = curDir.startsWith('/smb/') ? prettySmbPath(curDir) : '';
       const userIn = inp('text', 'Benutzername (Windows-Konto)');
       const domIn = inp('text', 'Arbeitsgruppe/Domain (meist leer lassbar)');
@@ -535,7 +535,7 @@
       lab.className = 'flabel';
       lab.innerHTML = '<b>Netzlaufwerk (Windows-Freigabe) als Chat-Ordner</b>'
         + '<div class="fhint">Auf dem Handy gibt es keine Netzlaufwerke in der Ordnerauswahl – deshalb hier direkt eingeben. '
-        + 'Pfad wahlweise <code>\\\\192.0.2.30\\daten</code> oder <code>/smb/192.0.2.30/daten</code>. '
+        + 'Pfad wahlweise <code>\\\\192.0.2.31\\homes</code> oder <code>/smb/192.0.2.31/homes</code>. '
         + 'Zugangsdaten bleiben im privaten App-Speicher, die Web-Seite sieht sie nie wieder.</div>';
 
       const btnRow = document.createElement('div');
@@ -575,7 +575,7 @@
       async function apply() {
         const p = smbNorm(pathIn.value);
         if (!/^\/smb\/[^/]+\/[^/]+/.test(p)) {
-          status.textContent = 'Bitte die Freigabe angeben, z. B. \\\\192.0.2.30\\daten oder /smb/192.0.2.30/daten';
+          status.textContent = 'Bitte die Freigabe angeben, z. B. \\\\192.0.2.31\\homes oder /smb/192.0.2.31/homes';
           return;
         }
         pathIn.value = prettySmbPath(p);

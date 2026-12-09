@@ -138,6 +138,7 @@ async function init() {
   if (typeof migrateV84 === 'function') migrateV84(firstRun);
   if (typeof migrateV90 === 'function') migrateV90(firstRun);   // V90: Skill-Bibliothek anlegen, Suchmodus
   if (typeof sbxInit === 'function') sbxInit();   // V91: Sandbox erkennen (Docker/Podman), Konsole
+  if (typeof engineInit === 'function') engineInit();   // V92: eingebaute Engine (llama.cpp), Knopf „Modelle“
   if (typeof mcpSync === 'function') mcpSync();   // V86: MCP-Server verbinden (wartet nicht)   // V84: Standard-Skills, Dateizugriff fuer neue Chats aus
   buildChrome();
   api.appInfo().then((i) => {
@@ -219,6 +220,7 @@ const THINK_LEVELS = [
   { id: 'low', label: 'Schnell', hint: 'Kurzes Nachdenken' },
   { id: 'medium', label: 'Normal', hint: 'Ausgewogen' },
   { id: 'high', label: 'Hoch', hint: 'Gründlich – dauert länger' },
+  { id: 'xhigh', label: 'Maximal', hint: 'Sehr gründlich (Qwen4), dauert am längsten. Andere Modelle denken wie bei „Hoch“.' },
 ];
 /* Denkaufwand pro Chat: chat.thinking gilt nur fuer diesen Chat, ohne Wert der Standard aus den Einstellungen. */
 const thinkId = (chat) => { const c = chat || S.chat; return c && c.thinking && THINK_LEVELS.some((l) => l.id === c.thinking) ? c.thinking : S.settings.thinking; };
@@ -2814,6 +2816,7 @@ function wireEvents() {
   $('#btn-server').addEventListener('click', () => openServer('monitor'));
   $('#btn-monitor').innerHTML = icon('activity', 16) + '<span>Monitor</span>';
   $('#btn-monitor').addEventListener('click', svToggleDock);
+  if (typeof kcInit === 'function') kcInit();   // V94: KI-Console (Knopf „Console“)
   $('#btn-refresh').addEventListener('click', refreshModels);
   $('#btn-export').addEventListener('click', (e) => {   // Chat-Menü: Teilen, Herunterladen, Umbenennen … (chatmenu.js)
     const b = e.currentTarget;

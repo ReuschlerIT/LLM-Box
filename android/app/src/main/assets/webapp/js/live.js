@@ -507,7 +507,7 @@ function tabLive() {
       );
     }
   }
-  const urlIn = el('input', { type: 'text', value: cfg.client.url || '', placeholder: 'http://192.0.2.1.20:45460/llmbox-live?t=…', style: { width: '100%' } });
+  const urlIn = el('input', { type: 'text', value: cfg.client.url || '', placeholder: 'http://192.0.2.20:45460/llmbox-live?t=…', style: { width: '100%' } });
   urlIn.addEventListener('input', () => { cfg.client.url = urlIn.value.trim(); changed(); });
   const btnConn = el('button', { class: 'btn sm primary', text: 'Verbinden' });
   const btnDis = el('button', { class: 'btn sm', text: 'Trennen' });

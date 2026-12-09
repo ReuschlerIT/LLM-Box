@@ -930,7 +930,7 @@
     /* Gegenstueck zum Windows-Handler smb:resolve (main.js). Die Uebertragungsseite fragt ihn fuer
        JEDES Geraet, weil sie den Workspace-Pfad nicht selbst deuten kann. Auf Android gibt es keine
        Laufwerksbuchstaben – noetig ist hier nur die Zerlegung des internen Freigabe-Pfads
-       /smb/rechner/freigabe/unterordner. Ein Windows-Pfad (Y:\…) wird abgelehnt, weil das Handy damit
+       /smb/rechner/freigabe/unterordner. Ein Windows-Pfad (D:\…) wird abgelehnt, weil das Handy damit
        nichts anfangen kann; ein Laufwerk aufzuloesen waere eine Windows-Aufgabe. */
     async resolve(p) {
       const s = String(p || '').trim().replace(/\\/g, '/').replace(/^\/+/, '');

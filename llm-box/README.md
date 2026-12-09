@@ -13,6 +13,12 @@ npm install
 npm start
 ```
 
+## Modelle von Hugging Face (neu in 1.0.92)
+
+Knopf **„Modelle“** in der oberen Leiste: Modell auf Hugging Face suchen, Quantisierung wählen, laden, „Starten“.
+Die LLM Box startet es mit ihrer eingebauten Engine (llama.cpp) und richtet die Verbindung „Eingebaute Engine“
+selbst ein. Ollama oder LM Studio werden dafür nicht gebraucht. Details im [Handbuch](docs/HANDBUCH.md#modelle-von-hugging-face-eingebaute-engine).
+
 ## Eigene Programmdatei bauen
 
 ```
@@ -83,11 +89,13 @@ LLM Box steht unter der **MIT-Lizenz**, siehe [`LICENSE`](LICENSE). © 2026 Reus
 - [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) (MIT) und [JSZip](https://github.com/Stuk/jszip) (MIT oder GPL-3.0-or-later): Office-Dokumente lesen
 - [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0): PDF lesen
 - [Electron](https://github.com/electron/electron) (MIT) und [electron-builder](https://github.com/electron-userland/electron-builder) (MIT): Laufzeit und Build
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT, ab 1.0.92): eingebaute Engine (`llama-server`), dieselbe Grundlage wie bei Ollama und LM Studio
 - Android-Fassung: [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0)
 
 **Nur angesprochen oder als Vorbild genutzt, nicht enthalten:**
 
 - [Strata](https://github.com/Niko1221/Strata) (MIT): lokaler Modell-Server, den LLM Box bedient und überwacht
-- [llama.cpp](https://github.com/ggml-org/llama.cpp) und [Ollama](https://github.com/ollama/ollama) (jeweils MIT), LM Studio: kompatible Schnittstellen
+- [Ollama](https://github.com/ollama/ollama) (MIT), LM Studio: kompatible Schnittstellen; ihre bereits geladenen Modelle kann die eingebaute Engine direkt starten
+- [Hugging Face](https://huggingface.co): Suche und Download von GGUF-Modellen (jedes Modell mit eigener Lizenz)
 - Websuche als Dienste (eigener Schlüssel nötig, außer DuckDuckGo/Wikipedia): [Tavily](https://tavily.com), [Serper](https://serper.dev), [Brave Search API](https://brave.com/search/api/), [Exa](https://exa.ai), [DuckDuckGo](https://duckduckgo.com), [Wikipedia](https://www.wikipedia.org), optional [SearXNG](https://github.com/searxng/searxng) (AGPL-3.0) über einen selbst betriebenen Server
 - [Open WebUI](https://github.com/open-webui/open-webui): Vorbild für Funktionsumfang und Live-Ansicht, kein Quelltext übernommen
